@@ -1,0 +1,20 @@
+# Build outputs
+bin/
+obj/
+*.dll
+*.pdb
+*.exe
+
+# NuGet & C# temporary files
+project.assets.json
+*.nuget.*
+*.dgspec.json
+*.cache
+*.Up2Date
+*.FileListAbsolute.txt
+
+# Visual Studio / IDE
+.vs/
+*.user
+*.suo
+*.log

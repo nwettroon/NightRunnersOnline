@@ -1,0 +1,4168 @@
+== Assembly-CSharp.dll :: class car_AIRacer : UnityEngine.MonoBehaviour
+   F -  NativeFieldInfoPtr_GodConstantInstance
+   F -  NativeFieldInfoPtr_aiRacer_prefab
+   F -  NativeFieldInfoPtr_ui_characterName
+   F -  NativeFieldInfoPtr_ui_carName
+   F -  NativeFieldInfoPtr_ui_team
+   F -  NativeFieldInfoPtr_ui_moneyRatingGraphic
+   F -  NativeFieldInfoPtr_below_playerAI
+   F -  NativeFieldInfoPtr_lowestRep_AI
+   F -  NativeFieldInfoPtr_aiRacer_rep
+   F -  NativeFieldInfoPtr_aiRacer_HP_estimate
+   F -  NativeFieldInfoPtr_aiRacer_preferredBet
+   F -  NativeFieldInfoPtr_aiRacer_betMin
+   F -  NativeFieldInfoPtr_aiRacer_betMax
+   F -  NativeFieldInfoPtr_aiRacer_preferredBetJump
+   F -  NativeFieldInfoPtr_aiRacer_moneyRating
+   F -  NativeFieldInfoPtr_aiRacer_proposedRace
+   F -  NativeFieldInfoPtr_aiRacer_raceType
+   F -  NativeFieldInfoPtr_rcc
+   F -  NativeFieldInfoPtr_carLocal
+   F -  NativeFieldInfoPtr_AILivery
+   F -  NativeFieldInfoPtr_AICarColour
+   F -  NativeFieldInfoPtr_AICarPearlColour
+   F -  NativeFieldInfoPtr_paintTypeCar
+   F -  NativeFieldInfoPtr_AIRimColour
+   F -  NativeFieldInfoPtr_AISecondPearlColour
+   F -  NativeFieldInfoPtr_paintTypeRim
+   F -  NativeFieldInfoPtr_AISecondColour
+   F -  NativeFieldInfoPtr_AIRimPearlColour
+   F -  NativeFieldInfoPtr_paintTypeSecond
+   F -  NativeFieldInfoPtr_RCCSettingsInstance
+   F -  NativeMethodInfoPtr_get_GodConstant_Private_get_GodConstant_0
+   F -  NativeMethodInfoPtr_get_RCCSettings_Private_get_RCC_Settings_0
+   F -  NativeMethodInfoPtr_Awake_Private_Void_0
+   F -  NativeMethodInfoPtr_refreshPreferredBet_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_assignPreferredBet_Public_Void_Single_character_carPrefab_Boolean_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   P GodConstant GodConstantInstance getset
+   P character_carPrefab aiRacer_prefab getset
+   P  ui_characterName getset
+   P  ui_carName getset
+   P  ui_team getset
+   P  ui_moneyRatingGraphic getset
+   P  below_playerAI getset
+   P  lowestRep_AI getset
+   P  aiRacer_rep getset
+   P  aiRacer_HP_estimate getset
+   P  aiRacer_preferredBet getset
+   P  aiRacer_betMin getset
+   P  aiRacer_betMax getset
+   P  aiRacer_preferredBetJump getset
+   P  aiRacer_moneyRating getset
+   P raceSpot aiRacer_proposedRace getset
+   P RaceType aiRacer_raceType getset
+   P RCC_CarControllerV3 rcc getset
+   P CarLocalCustom carLocal getset
+   P Texture AILivery getset
+   P Color AICarColour getset
+   P Color AICarPearlColour getset
+   P PaintTypeCar paintTypeCar getset
+   P Color AIRimColour getset
+   P Color AISecondPearlColour getset
+   P PaintTypeRim paintTypeRim getset
+   P Color AISecondColour getset
+   P Color AIRimPearlColour getset
+   P PaintTypeSecond paintTypeSecond getset
+   P RCC_Settings RCCSettingsInstance getset
+   P GodConstant GodConstant get
+   P RCC_Settings RCCSettings get
+   M + GodConstant get_GodConstant()
+   M + RCC_Settings get_RCCSettings()
+   M +  Awake()
+   M +  refreshPreferredBet()
+   M +  assignPreferredBet()
+   M + GodConstant get_GodConstantInstance()
+   M +  set_GodConstantInstance()
+   M + character_carPrefab get_aiRacer_prefab()
+   M +  set_aiRacer_prefab()
+   M +  get_ui_characterName()
+   M +  set_ui_characterName()
+   M +  get_ui_carName()
+   M +  set_ui_carName()
+   M +  get_ui_team()
+   M +  set_ui_team()
+   M +  get_ui_moneyRatingGraphic()
+   M +  set_ui_moneyRatingGraphic()
+   M +  get_below_playerAI()
+   M +  set_below_playerAI()
+   M +  get_lowestRep_AI()
+   M +  set_lowestRep_AI()
+   M +  get_aiRacer_rep()
+   M +  set_aiRacer_rep()
+   M +  get_aiRacer_HP_estimate()
+   M +  set_aiRacer_HP_estimate()
+   M +  get_aiRacer_preferredBet()
+   M +  set_aiRacer_preferredBet()
+   M +  get_aiRacer_betMin()
+   M +  set_aiRacer_betMin()
+   M +  get_aiRacer_betMax()
+   M +  set_aiRacer_betMax()
+   M +  get_aiRacer_preferredBetJump()
+   M +  set_aiRacer_preferredBetJump()
+   M +  get_aiRacer_moneyRating()
+   M +  set_aiRacer_moneyRating()
+   M + raceSpot get_aiRacer_proposedRace()
+   M +  set_aiRacer_proposedRace()
+   M + RaceType get_aiRacer_raceType()
+   M +  set_aiRacer_raceType()
+   M + RCC_CarControllerV3 get_rcc()
+   M +  set_rcc()
+   M + CarLocalCustom get_carLocal()
+   M +  set_carLocal()
+   M + Texture get_AILivery()
+   M +  set_AILivery()
+   M + Color get_AICarColour()
+   M +  set_AICarColour()
+   M + Color get_AICarPearlColour()
+   M +  set_AICarPearlColour()
+   M + PaintTypeCar get_paintTypeCar()
+   M +  set_paintTypeCar()
+   M + Color get_AIRimColour()
+   M +  set_AIRimColour()
+   M + Color get_AISecondPearlColour()
+   M +  set_AISecondPearlColour()
+   M + PaintTypeRim get_paintTypeRim()
+   M +  set_paintTypeRim()
+   M + Color get_AISecondColour()
+   M +  set_AISecondColour()
+   M + Color get_AIRimPearlColour()
+   M +  set_AIRimPearlColour()
+   M + PaintTypeSecond get_paintTypeSecond()
+   M +  set_paintTypeSecond()
+   M + RCC_Settings get_RCCSettingsInstance()
+   M +  set_RCCSettingsInstance()
+
+== Assembly-CSharp.dll :: class character_carPrefab : UnityEngine.MonoBehaviour
+   F -  NativeFieldInfoPtr_GodConstantInstance
+   F -  NativeFieldInfoPtr_genericDialogue
+   F -  NativeFieldInfoPtr_aiRacer_characterName
+   F -  NativeFieldInfoPtr_characterCrew
+   F -  NativeFieldInfoPtr_aiRacer_bossType
+   F -  NativeFieldInfoPtr_vendetta_ID
+   F -  NativeFieldInfoPtr_dialogue_raceFix_rivalCrew
+   F -  NativeFieldInfoPtr_dialogue_raceFix_rivalCrew_END
+   F -  NativeFieldInfoPtr_dialogue_vendetta_start
+   F -  NativeFieldInfoPtr_dialogue_vendettaStart_race1_playerWin
+   F -  NativeFieldInfoPtr_dialogue_vendettaStart_playerLostGeneric
+   F -  NativeFieldInfoPtr_dialogue_vendettaStart_race2_playerWin
+   F -  NativeFieldInfoPtr_dialogue_vendettaStart_playerLostAfterUpgrade
+   F -  NativeFieldInfoPtr_dialogue_vendettaStart_race3_playerWin
+   F -  NativeFieldInfoPtr_text_vendetta_loss_preUpgrade
+   F -  NativeFieldInfoPtr_text_vendetta_afterFinalLoss
+   F -  NativeFieldInfoPtr_text_nightMerchant_raceEnd
+   F -  NativeFieldInfoPtr_text_nightMerchant_playerLowNightRep
+   F -  NativeFieldInfoPtr_text_nightMerchant_noOffer
+   F -  NativeFieldInfoPtr_text_nightMerchant_onlyCash
+   F -  NativeFieldInfoPtr_text_nightMerchant_normal
+   F -  NativeFieldInfoPtr_text_nightMerchant_wrongLocation
+   F -  NativeFieldInfoPtr_dialogue_introLowRep
+   F -  NativeFieldInfoPtr_dialogue_introHighRep
+   F -  NativeFieldInfoPtr_dialogue_negotiateRageLeave
+   F -  NativeFieldInfoPtr_dialogue_PlayerLeave
+   F -  NativeFieldInfoPtr_dialogue_PlayerNoMoney
+   F -  NativeFieldInfoPtr_dialogue_negotiateRage
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeAccept
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeReject
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeIntro_wager
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeIntro_pinkSlips
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerWonLast
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerLostLast
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerAccept
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerReject
+   F -  NativeFieldInfoPtr_text_meetspotAutoTakover
+   F -  NativeFieldInfoPtr_dialogue_meetSpotAttack_subBoss
+   F -  NativeFieldInfoPtr_dialogue_bossPlayerJoinedCrew
+   F -  NativeFieldInfoPtr_dialogue_bossPlayerRejectCrew
+   F -  NativeFieldInfoPtr_dialogue_bossPlayerAskToJoinCrew
+   F -  NativeFieldInfoPtr_text_afterRacePlayerWin
+   F -  NativeFieldInfoPtr_text_afterRacePlayerLoss
+   F -  NativeFieldInfoPtr_dialogue_meetSpotAttack_start
+   F -  NativeFieldInfoPtr_dialogue_meetSpotAttack_fail
+   F -  NativeFieldInfoPtr_dialogue_meetSpotAttack_win
+   F -  NativeFieldInfoPtr_text_payoffDebt
+   F -  NativeFieldInfoPtr_start_dialogueLoanShark
+   F -  NativeFieldInfoPtr_dialogue_loanSharkRejectOffer
+   F -  NativeFieldInfoPtr_dialogue_loanSharkAcceptOffer
+   F -  NativeFieldInfoPtr_dialogue_loanSharkRaceFixing_intro
+   F -  NativeFieldInfoPtr_dialogue_loanSharkRaceFixing_endPlayerLost
+   F -  NativeFieldInfoPtr_dialogue_loanSharkRaceFixing_endPlayerWon
+   F -  NativeFieldInfoPtr_dialogue_loanSharkTakeCar_1
+   F -  NativeFieldInfoPtr_dialogue_loanSharkTakeCar_2
+   F -  NativeFieldInfoPtr_dialogue_loanSharkTakeCar_3
+   F -  NativeFieldInfoPtr_dialogue_loanSharkTakeCar_4
+   F -  NativeFieldInfoPtr_dialogue_loanSharkIntro_1
+   F -  NativeFieldInfoPtr_dialogue_loanSharkIntro_2
+   F -  NativeFieldInfoPtr_dialogue_loanSharkIntro_3
+   F -  NativeFieldInfoPtr_dialogue_loanSharkIntro_4
+   F -  NativeFieldInfoPtr_dialogue_loanSharkIntro_5
+   F -  NativeFieldInfoPtr_dialogue_friendGameStart_intro_1
+   F -  NativeFieldInfoPtr_dialogue_friendGameStart_intro_2
+   F -  NativeFieldInfoPtr_dialogue_friendGameStart_intro_3
+   F -  NativeFieldInfoPtr_dialogue_friendGameStart_intro_4
+   F -  NativeFieldInfoPtr_aiRacer_timeWindowType
+   F -  NativeFieldInfoPtr_aiRacer_phoneCallImage
+   F -  NativeFieldInfoPtr_aiRacer_characterType
+   F -  NativeFieldInfoPtr_aiRacer_stubbornness
+   F -  NativeFieldInfoPtr_ai_targetRep
+   F -  NativeFieldInfoPtr_ai_lowestPowerHP
+   F -  NativeFieldInfoPtr_ai_targetPowerHP
+   F -  NativeFieldInfoPtr_aiRacer_baseCar
+   F -  NativeFieldInfoPtr_car_numberPlate
+   F -  NativeFieldInfoPtr_aiRacer_midRepCar
+   F -  NativeFieldInfoPtr_aiRacer_highRepCar
+   F -  NativeFieldInfoPtr_aiRacer_bossRepCar
+   F -  NativeFieldInfoPtr_aiRacer_notInDemo
+   F -  NativeMethodInfoPtr_get_GodConstant_Private_get_GodConstant_0
+   F -  NativeMethodInfoPtr_aiRacer_raceFix_Public_String_PhoneCall_Queue_0
+   F -  NativeMethodInfoPtr_aiRacer_raceFixedEnd_Public_String_PhoneCall_Queue_0
+   F -  NativeMethodInfoPtr_aiRacer_vendettaDialogue_Public_String_Vendetta_Holder_0
+   F -  NativeMethodInfoPtr_aiRacer_vendettaPostRace_Public_String_Boolean_Vendetta_Holder_0
+   F -  NativeMethodInfoPtr_text_nightMerchant_Public_String_FastTravel_offer_0
+   F -  NativeMethodInfoPtr_aiRacer_startDialogue_Public_String_Single_0
+   F -  NativeMethodInfoPtr_aiRacer_negotionsRageLeaveDialogue_Public_String_0
+   F -  NativeMethodInfoPtr_aiRacer_playerLeaveDialogue_Public_String_0
+   F -  NativeMethodInfoPtr_aiRacer_playerNoMoneyDialogue_Public_String_0
+   F -  NativeMethodInfoPtr_aiRacer_negotionsRageDialogue_Public_String_0
+   F -  NativeMethodInfoPtr_aiRacer_racerChallengeAcceptReject_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_aiRacer_racerChallengeIntro_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_aiRacer_doubleOrNothing_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_aiRacer_doubleOrNothingAcceptReject_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_aiRacer_textMeetspotAutoTakeover_Public_String_0
+   F -  NativeMethodInfoPtr_aiBoss_meetSpotAttack_subBoss_Public_String_0
+   F -  NativeMethodInfoPtr_aiRacer_playerJoinCrew_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_aiRacer_AskToJoinCrew_Public_String_0
+   F -  NativeMethodInfoPtr_aiRacer_textAfterRace_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_aiBoss_meetSpotAttack_start_Public_String_0
+   F -  NativeMethodInfoPtr_aiBoss_meetSpotAttack_end_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_text_payedOffDebt_Public_String_0
+   F -  NativeMethodInfoPtr_aiLoanShark_startDialogue_Public_String_0
+   F -  NativeMethodInfoPtr_loanShark_rejectOffer_Public_String_0
+   F -  NativeMethodInfoPtr_loanShark_acceptOffer_Public_String_0
+   F -  NativeMethodInfoPtr_loanShark_RaceFixing_intro_Public_String_0
+   F -  NativeMethodInfoPtr_loanShark_RaceFixing_end_Public_String_Boolean_0
+   F -  NativeMethodInfoPtr_getCharacterCar_Public_car_overwrite_Single_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   P GodConstant GodConstantInstance getset
+   P character_genericDialogue genericDialogue getset
+   P  aiRacer_characterName getset
+   P Race_Crews characterCrew getset
+   P aiRacer_BossType aiRacer_bossType getset
+   P VendettaRacer_ID vendetta_ID getset
+   P  dialogue_raceFix_rivalCrew getset
+   P  dialogue_raceFix_rivalCrew_END getset
+   P  dialogue_vendetta_start getset
+   P  dialogue_vendettaStart_race1_playerWin getset
+   P  dialogue_vendettaStart_playerLostGeneric getset
+   P  dialogue_vendettaStart_race2_playerWin getset
+   P  dialogue_vendettaStart_playerLostAfterUpgrade getset
+   P  dialogue_vendettaStart_race3_playerWin getset
+   P  text_vendetta_loss_preUpgrade getset
+   P  text_vendetta_afterFinalLoss getset
+   P  text_nightMerchant_raceEnd getset
+   P  text_nightMerchant_playerLowNightRep getset
+   P  text_nightMerchant_noOffer getset
+   P  text_nightMerchant_onlyCash getset
+   P  text_nightMerchant_normal getset
+   P  text_nightMerchant_wrongLocation getset
+   P  dialogue_introLowRep getset
+   P  dialogue_introHighRep getset
+   P  dialogue_negotiateRageLeave getset
+   P  dialogue_PlayerLeave getset
+   P  dialogue_PlayerNoMoney getset
+   P  dialogue_negotiateRage getset
+   P  dialogue_racerChallengeAccept getset
+   P  dialogue_racerChallengeReject getset
+   P  dialogue_racerChallengeIntro_wager getset
+   P  dialogue_racerChallengeIntro_pinkSlips getset
+   P  dialogue_doubleOrNothing_playerWonLast getset
+   P  dialogue_doubleOrNothing_playerLostLast getset
+   P  dialogue_doubleOrNothing_playerAccept getset
+   P  dialogue_doubleOrNothing_playerReject getset
+   P  text_meetspotAutoTakover getset
+   P  dialogue_meetSpotAttack_subBoss getset
+   P  dialogue_bossPlayerJoinedCrew getset
+   P  dialogue_bossPlayerRejectCrew getset
+   P  dialogue_bossPlayerAskToJoinCrew getset
+   P  text_afterRacePlayerWin getset
+   P  text_afterRacePlayerLoss getset
+   P  dialogue_meetSpotAttack_start getset
+   P  dialogue_meetSpotAttack_fail getset
+   P  dialogue_meetSpotAttack_win getset
+   P  text_payoffDebt getset
+   P  start_dialogueLoanShark getset
+   P  dialogue_loanSharkRejectOffer getset
+   P  dialogue_loanSharkAcceptOffer getset
+   P  dialogue_loanSharkRaceFixing_intro getset
+   P  dialogue_loanSharkRaceFixing_endPlayerLost getset
+   P  dialogue_loanSharkRaceFixing_endPlayerWon getset
+   P  dialogue_loanSharkTakeCar_1 getset
+   P  dialogue_loanSharkTakeCar_2 getset
+   P  dialogue_loanSharkTakeCar_3 getset
+   P  dialogue_loanSharkTakeCar_4 getset
+   P  dialogue_loanSharkIntro_1 getset
+   P  dialogue_loanSharkIntro_2 getset
+   P  dialogue_loanSharkIntro_3 getset
+   P  dialogue_loanSharkIntro_4 getset
+   P  dialogue_loanSharkIntro_5 getset
+   P  dialogue_friendGameStart_intro_1 getset
+   P  dialogue_friendGameStart_intro_2 getset
+   P  dialogue_friendGameStart_intro_3 getset
+   P  dialogue_friendGameStart_intro_4 getset
+   P aiRacer_TimeWindowType aiRacer_timeWindowType getset
+   P Image aiRacer_phoneCallImage getset
+   P aiRacer_CharacterType aiRacer_characterType getset
+   P  aiRacer_stubbornness getset
+   P  ai_targetRep getset
+   P  ai_lowestPowerHP getset
+   P  ai_targetPowerHP getset
+   P car_overwrite aiRacer_baseCar getset
+   P numberPlateInfo car_numberPlate getset
+   P car_overwrite aiRacer_midRepCar getset
+   P car_overwrite aiRacer_highRepCar getset
+   P car_overwrite aiRacer_bossRepCar getset
+   P  aiRacer_notInDemo getset
+   P GodConstant GodConstant get
+   M + GodConstant get_GodConstant()
+   M +  aiRacer_raceFix()
+   M +  aiRacer_raceFixedEnd()
+   M +  aiRacer_vendettaDialogue()
+   M +  aiRacer_vendettaPostRace()
+   M +  text_nightMerchant()
+   M +  aiRacer_startDialogue()
+   M +  aiRacer_negotionsRageLeaveDialogue()
+   M +  aiRacer_playerLeaveDialogue()
+   M +  aiRacer_playerNoMoneyDialogue()
+   M +  aiRacer_negotionsRageDialogue()
+   M +  aiRacer_racerChallengeAcceptReject()
+   M +  aiRacer_racerChallengeIntro()
+   M +  aiRacer_doubleOrNothing()
+   M +  aiRacer_doubleOrNothingAcceptReject()
+   M +  aiRacer_textMeetspotAutoTakeover()
+   M +  aiBoss_meetSpotAttack_subBoss()
+   M +  aiRacer_playerJoinCrew()
+   M +  aiRacer_AskToJoinCrew()
+   M +  aiRacer_textAfterRace()
+   M +  aiBoss_meetSpotAttack_start()
+   M +  aiBoss_meetSpotAttack_end()
+   M +  text_payedOffDebt()
+   M +  aiLoanShark_startDialogue()
+   M +  loanShark_rejectOffer()
+   M +  loanShark_acceptOffer()
+   M +  loanShark_RaceFixing_intro()
+   M +  loanShark_RaceFixing_end()
+   M +  getCharacterCar()
+   M + GodConstant get_GodConstantInstance()
+   M +  set_GodConstantInstance()
+   M + character_genericDialogue get_genericDialogue()
+   M +  set_genericDialogue()
+   M +  get_aiRacer_characterName()
+   M +  set_aiRacer_characterName()
+   M + Race_Crews get_characterCrew()
+   M +  set_characterCrew()
+   M + aiRacer_BossType get_aiRacer_bossType()
+   M +  set_aiRacer_bossType()
+   M + VendettaRacer_ID get_vendetta_ID()
+   M +  set_vendetta_ID()
+   M +  get_dialogue_raceFix_rivalCrew()
+   M +  set_dialogue_raceFix_rivalCrew()
+   M +  get_dialogue_raceFix_rivalCrew_END()
+   M +  set_dialogue_raceFix_rivalCrew_END()
+   M +  get_dialogue_vendetta_start()
+   M +  set_dialogue_vendetta_start()
+   M +  get_dialogue_vendettaStart_race1_playerWin()
+   M +  set_dialogue_vendettaStart_race1_playerWin()
+   M +  get_dialogue_vendettaStart_playerLostGeneric()
+   M +  set_dialogue_vendettaStart_playerLostGeneric()
+   M +  get_dialogue_vendettaStart_race2_playerWin()
+   M +  set_dialogue_vendettaStart_race2_playerWin()
+   M +  get_dialogue_vendettaStart_playerLostAfterUpgrade()
+   M +  set_dialogue_vendettaStart_playerLostAfterUpgrade()
+   M +  get_dialogue_vendettaStart_race3_playerWin()
+   M +  set_dialogue_vendettaStart_race3_playerWin()
+   M +  get_text_vendetta_loss_preUpgrade()
+   M +  set_text_vendetta_loss_preUpgrade()
+   M +  get_text_vendetta_afterFinalLoss()
+   M +  set_text_vendetta_afterFinalLoss()
+   M +  get_text_nightMerchant_raceEnd()
+   M +  set_text_nightMerchant_raceEnd()
+   M +  get_text_nightMerchant_playerLowNightRep()
+   M +  set_text_nightMerchant_playerLowNightRep()
+   M +  get_text_nightMerchant_noOffer()
+   M +  set_text_nightMerchant_noOffer()
+   M +  get_text_nightMerchant_onlyCash()
+   M +  set_text_nightMerchant_onlyCash()
+   M +  get_text_nightMerchant_normal()
+   M +  set_text_nightMerchant_normal()
+   M +  get_text_nightMerchant_wrongLocation()
+   M +  set_text_nightMerchant_wrongLocation()
+   M +  get_dialogue_introLowRep()
+   M +  set_dialogue_introLowRep()
+   M +  get_dialogue_introHighRep()
+   M +  set_dialogue_introHighRep()
+   M +  get_dialogue_negotiateRageLeave()
+   M +  set_dialogue_negotiateRageLeave()
+   M +  get_dialogue_PlayerLeave()
+   M +  set_dialogue_PlayerLeave()
+   M +  get_dialogue_PlayerNoMoney()
+   M +  set_dialogue_PlayerNoMoney()
+   M +  get_dialogue_negotiateRage()
+   M +  set_dialogue_negotiateRage()
+   M +  get_dialogue_racerChallengeAccept()
+   M +  set_dialogue_racerChallengeAccept()
+   M +  get_dialogue_racerChallengeReject()
+   M +  set_dialogue_racerChallengeReject()
+   M +  get_dialogue_racerChallengeIntro_wager()
+   M +  set_dialogue_racerChallengeIntro_wager()
+   M +  get_dialogue_racerChallengeIntro_pinkSlips()
+   M +  set_dialogue_racerChallengeIntro_pinkSlips()
+   M +  get_dialogue_doubleOrNothing_playerWonLast()
+   M +  set_dialogue_doubleOrNothing_playerWonLast()
+   M +  get_dialogue_doubleOrNothing_playerLostLast()
+   M +  set_dialogue_doubleOrNothing_playerLostLast()
+   M +  get_dialogue_doubleOrNothing_playerAccept()
+   M +  set_dialogue_doubleOrNothing_playerAccept()
+   M +  get_dialogue_doubleOrNothing_playerReject()
+   M +  set_dialogue_doubleOrNothing_playerReject()
+   M +  get_text_meetspotAutoTakover()
+   M +  set_text_meetspotAutoTakover()
+   M +  get_dialogue_meetSpotAttack_subBoss()
+   M +  set_dialogue_meetSpotAttack_subBoss()
+   M +  get_dialogue_bossPlayerJoinedCrew()
+   M +  set_dialogue_bossPlayerJoinedCrew()
+   M +  get_dialogue_bossPlayerRejectCrew()
+   M +  set_dialogue_bossPlayerRejectCrew()
+   M +  get_dialogue_bossPlayerAskToJoinCrew()
+   M +  set_dialogue_bossPlayerAskToJoinCrew()
+   M +  get_text_afterRacePlayerWin()
+   M +  set_text_afterRacePlayerWin()
+   M +  get_text_afterRacePlayerLoss()
+   M +  set_text_afterRacePlayerLoss()
+   M +  get_dialogue_meetSpotAttack_start()
+   M +  set_dialogue_meetSpotAttack_start()
+   M +  get_dialogue_meetSpotAttack_fail()
+   M +  set_dialogue_meetSpotAttack_fail()
+   M +  get_dialogue_meetSpotAttack_win()
+   M +  set_dialogue_meetSpotAttack_win()
+   M +  get_text_payoffDebt()
+   M +  set_text_payoffDebt()
+   M +  get_start_dialogueLoanShark()
+   M +  set_start_dialogueLoanShark()
+   M +  get_dialogue_loanSharkRejectOffer()
+   M +  set_dialogue_loanSharkRejectOffer()
+   M +  get_dialogue_loanSharkAcceptOffer()
+   M +  set_dialogue_loanSharkAcceptOffer()
+   M +  get_dialogue_loanSharkRaceFixing_intro()
+   M +  set_dialogue_loanSharkRaceFixing_intro()
+   M +  get_dialogue_loanSharkRaceFixing_endPlayerLost()
+   M +  set_dialogue_loanSharkRaceFixing_endPlayerLost()
+   M +  get_dialogue_loanSharkRaceFixing_endPlayerWon()
+   M +  set_dialogue_loanSharkRaceFixing_endPlayerWon()
+   M +  get_dialogue_loanSharkTakeCar_1()
+   M +  set_dialogue_loanSharkTakeCar_1()
+   M +  get_dialogue_loanSharkTakeCar_2()
+   M +  set_dialogue_loanSharkTakeCar_2()
+   M +  get_dialogue_loanSharkTakeCar_3()
+   M +  set_dialogue_loanSharkTakeCar_3()
+   M +  get_dialogue_loanSharkTakeCar_4()
+   M +  set_dialogue_loanSharkTakeCar_4()
+   M +  get_dialogue_loanSharkIntro_1()
+   M +  set_dialogue_loanSharkIntro_1()
+   M +  get_dialogue_loanSharkIntro_2()
+   M +  set_dialogue_loanSharkIntro_2()
+   M +  get_dialogue_loanSharkIntro_3()
+   M +  set_dialogue_loanSharkIntro_3()
+   M +  get_dialogue_loanSharkIntro_4()
+   M +  set_dialogue_loanSharkIntro_4()
+   M +  get_dialogue_loanSharkIntro_5()
+   M +  set_dialogue_loanSharkIntro_5()
+   M +  get_dialogue_friendGameStart_intro_1()
+   M +  set_dialogue_friendGameStart_intro_1()
+   M +  get_dialogue_friendGameStart_intro_2()
+   M +  set_dialogue_friendGameStart_intro_2()
+   M +  get_dialogue_friendGameStart_intro_3()
+   M +  set_dialogue_friendGameStart_intro_3()
+   M +  get_dialogue_friendGameStart_intro_4()
+   M +  set_dialogue_friendGameStart_intro_4()
+   M + aiRacer_TimeWindowType get_aiRacer_timeWindowType()
+   M +  set_aiRacer_timeWindowType()
+   M + Image get_aiRacer_phoneCallImage()
+   M +  set_aiRacer_phoneCallImage()
+   M + aiRacer_CharacterType get_aiRacer_characterType()
+   M +  set_aiRacer_characterType()
+   M +  get_aiRacer_stubbornness()
+   M +  set_aiRacer_stubbornness()
+   M +  get_ai_targetRep()
+   M +  set_ai_targetRep()
+   M +  get_ai_lowestPowerHP()
+   M +  set_ai_lowestPowerHP()
+   M +  get_ai_targetPowerHP()
+   M +  set_ai_targetPowerHP()
+   M + car_overwrite get_aiRacer_baseCar()
+   M +  set_aiRacer_baseCar()
+   M + numberPlateInfo get_car_numberPlate()
+   M +  set_car_numberPlate()
+   M + car_overwrite get_aiRacer_midRepCar()
+   M +  set_aiRacer_midRepCar()
+   M + car_overwrite get_aiRacer_highRepCar()
+   M +  set_aiRacer_highRepCar()
+   M + car_overwrite get_aiRacer_bossRepCar()
+   M +  set_aiRacer_bossRepCar()
+   M +  get_aiRacer_notInDemo()
+   M +  set_aiRacer_notInDemo()
+
+== Assembly-CSharp.dll ::  character_carPrefab+aiRacer_CharacterType : 
+   F +  value__
+   F + aiRacer_CharacterType null_type
+   F + aiRacer_CharacterType wager_Racer_highRoller
+   F + aiRacer_CharacterType wager_Racer
+   F + aiRacer_CharacterType pinkslip_Racer
+   F + aiRacer_CharacterType series_Racer
+   F + aiRacer_CharacterType bracket_Racer
+   F + aiRacer_CharacterType loan_shark
+   F + aiRacer_CharacterType friend_
+   F + aiRacer_CharacterType nightMerchant
+
+== Assembly-CSharp.dll ::  character_carPrefab+aiRacer_BossType : 
+   F +  value__
+   F + aiRacer_BossType not_a_boss
+   F + aiRacer_BossType subBoss
+   F + aiRacer_BossType fullBoss
+
+== Assembly-CSharp.dll ::  character_carPrefab+VendettaRacer_ID : 
+   F +  value__
+   F + VendettaRacer_ID null_type
+   F + VendettaRacer_ID G_company_Keisuke
+   F + VendettaRacer_ID endlessAppeal_Yamato
+
+== Assembly-CSharp.dll ::  character_carPrefab+aiRacer_TimeWindowType : 
+   F +  value__
+   F + aiRacer_TimeWindowType null_type
+   F + aiRacer_TimeWindowType leave_customTime
+
+== Assembly-CSharp.dll :: class character_genericDialogue : UnityEngine.MonoBehaviour
+   F -  NativeFieldInfoPtr_GodConstantInstance
+   F -  NativeFieldInfoPtr_crew_genericDialogues
+   F -  NativeFieldInfoPtr_dialogue_playerWonLastRace
+   F -  NativeFieldInfoPtr_dialogue_playerLostLastRace
+   F -  NativeFieldInfoPtr_dialogue_raceFix_simple
+   F -  NativeFieldInfoPtr_dialogue_raceFix_DoN
+   F -  NativeFieldInfoPtr_dialogue_raceFix_simple_END
+   F -  NativeFieldInfoPtr_dialogue_raceFix_DoN_END
+   F -  NativeFieldInfoPtr_dialogue_ai_beat_playerChallenge
+   F -  NativeFieldInfoPtr_dialogue_player_beat_aiChallenge
+   F -  NativeFieldInfoPtr_dialogue_introLowRep
+   F -  NativeFieldInfoPtr_dialogue_introHighRep
+   F -  NativeFieldInfoPtr_dialogue_negotiateRageLeave
+   F -  NativeFieldInfoPtr_dialogue_PlayerLeave
+   F -  NativeFieldInfoPtr_dialogue_PlayerNoMoney
+   F -  NativeFieldInfoPtr_dialogue_negotiateRage
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeAccept
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeReject
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeIntro_wager
+   F -  NativeFieldInfoPtr_dialogue_racerChallengeIntro_pinkSlips
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerWonLast
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerLostLast
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerAccept
+   F -  NativeFieldInfoPtr_dialogue_doubleOrNothing_playerReject
+   F -  NativeFieldInfoPtr_text_afterRacePlayerWin
+   F -  NativeFieldInfoPtr_text_afterRacePlayerLoss
+   F -  NativeFieldInfoPtr_tempArray
+   F -  NativeMethodInfoPtr_get_GodConstant_Private_get_GodConstant_0
+   F -  NativeMethodInfoPtr_checkForGeneric_message_Public_String_CarLocalCustom_character_carPrefab_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   P GodConstant GodConstantInstance getset
+   P  crew_genericDialogues getset
+   P  dialogue_playerWonLastRace getset
+   P  dialogue_playerLostLastRace getset
+   P  dialogue_raceFix_simple getset
+   P  dialogue_raceFix_DoN getset
+   P  dialogue_raceFix_simple_END getset
+   P  dialogue_raceFix_DoN_END getset
+   P  dialogue_ai_beat_playerChallenge getset
+   P  dialogue_player_beat_aiChallenge getset
+   P  dialogue_introLowRep getset
+   P  dialogue_introHighRep getset
+   P  dialogue_negotiateRageLeave getset
+   P  dialogue_PlayerLeave getset
+   P  dialogue_PlayerNoMoney getset
+   P  dialogue_negotiateRage getset
+   P  dialogue_racerChallengeAccept getset
+   P  dialogue_racerChallengeReject getset
+   P  dialogue_racerChallengeIntro_wager getset
+   P  dialogue_racerChallengeIntro_pinkSlips getset
+   P  dialogue_doubleOrNothing_playerWonLast getset
+   P  dialogue_doubleOrNothing_playerLostLast getset
+   P  dialogue_doubleOrNothing_playerAccept getset
+   P  dialogue_doubleOrNothing_playerReject getset
+   P  text_afterRacePlayerWin getset
+   P  text_afterRacePlayerLoss getset
+   P  tempArray getset
+   P GodConstant GodConstant get
+   M + GodConstant get_GodConstant()
+   M +  checkForGeneric_message()
+   M + GodConstant get_GodConstantInstance()
+   M +  set_GodConstantInstance()
+   M +  get_crew_genericDialogues()
+   M +  set_crew_genericDialogues()
+   M +  get_dialogue_playerWonLastRace()
+   M +  set_dialogue_playerWonLastRace()
+   M +  get_dialogue_playerLostLastRace()
+   M +  set_dialogue_playerLostLastRace()
+   M +  get_dialogue_raceFix_simple()
+   M +  set_dialogue_raceFix_simple()
+   M +  get_dialogue_raceFix_DoN()
+   M +  set_dialogue_raceFix_DoN()
+   M +  get_dialogue_raceFix_simple_END()
+   M +  set_dialogue_raceFix_simple_END()
+   M +  get_dialogue_raceFix_DoN_END()
+   M +  set_dialogue_raceFix_DoN_END()
+   M +  get_dialogue_ai_beat_playerChallenge()
+   M +  set_dialogue_ai_beat_playerChallenge()
+   M +  get_dialogue_player_beat_aiChallenge()
+   M +  set_dialogue_player_beat_aiChallenge()
+   M +  get_dialogue_introLowRep()
+   M +  set_dialogue_introLowRep()
+   M +  get_dialogue_introHighRep()
+   M +  set_dialogue_introHighRep()
+   M +  get_dialogue_negotiateRageLeave()
+   M +  set_dialogue_negotiateRageLeave()
+   M +  get_dialogue_PlayerLeave()
+   M +  set_dialogue_PlayerLeave()
+   M +  get_dialogue_PlayerNoMoney()
+   M +  set_dialogue_PlayerNoMoney()
+   M +  get_dialogue_negotiateRage()
+   M +  set_dialogue_negotiateRage()
+   M +  get_dialogue_racerChallengeAccept()
+   M +  set_dialogue_racerChallengeAccept()
+   M +  get_dialogue_racerChallengeReject()
+   M +  set_dialogue_racerChallengeReject()
+   M +  get_dialogue_racerChallengeIntro_wager()
+   M +  set_dialogue_racerChallengeIntro_wager()
+   M +  get_dialogue_racerChallengeIntro_pinkSlips()
+   M +  set_dialogue_racerChallengeIntro_pinkSlips()
+   M +  get_dialogue_doubleOrNothing_playerWonLast()
+   M +  set_dialogue_doubleOrNothing_playerWonLast()
+   M +  get_dialogue_doubleOrNothing_playerLostLast()
+   M +  set_dialogue_doubleOrNothing_playerLostLast()
+   M +  get_dialogue_doubleOrNothing_playerAccept()
+   M +  set_dialogue_doubleOrNothing_playerAccept()
+   M +  get_dialogue_doubleOrNothing_playerReject()
+   M +  set_dialogue_doubleOrNothing_playerReject()
+   M +  get_text_afterRacePlayerWin()
+   M +  set_text_afterRacePlayerWin()
+   M +  get_text_afterRacePlayerLoss()
+   M +  set_text_afterRacePlayerLoss()
+   M +  get_tempArray()
+   M +  set_tempArray()
+
+== Assembly-CSharp.dll :: class GodConstant : UnityEngine.MonoBehaviour
+   F -  NativeFieldInfoPtr_eventMode
+   F -  NativeFieldInfoPtr_all_leaderboardTimes
+   F -  NativeFieldInfoPtr_launchedAlready
+   F -  NativeFieldInfoPtr_player_hasAutoGear
+   F -  NativeFieldInfoPtr_playerCar_overwrite
+   F -  NativeFieldInfoPtr_GLOBAL_PATREON_MODE
+   F -  NativeFieldInfoPtr_quittingGame
+   F -  NativeFieldInfoPtr_RCCSettingsInstance
+   F -  NativeFieldInfoPtr__instance
+   F -  NativeFieldInfoPtr_global_debugMode
+   F -  NativeFieldInfoPtr_usedGenDiaglogues
+   F -  NativeFieldInfoPtr_scene_currentType
+   F -  NativeFieldInfoPtr_sceneType_cacheGeneral
+   F -  NativeFieldInfoPtr_sceneType_cache
+   F -  NativeFieldInfoPtr_playerId
+   F -  NativeFieldInfoPtr_player
+   F -  NativeFieldInfoPtr_debugCar_Int
+   F -  NativeFieldInfoPtr_trafficManager
+   F -  NativeFieldInfoPtr_carParent
+   F -  NativeFieldInfoPtr_phoneCall_currentActive
+   F -  NativeFieldInfoPtr_cinematic_playing
+   F -  NativeFieldInfoPtr_cinematic_playing_overwriteHideHint
+   F -  NativeFieldInfoPtr_currently_loadingSZ
+   F -  NativeFieldInfoPtr_currently_loadingSZ_buildings
+   F -  NativeFieldInfoPtr_loadHandle
+   F -  NativeFieldInfoPtr_debug_PartList
+   F -  NativeFieldInfoPtr_graphicsSettings
+   F -  NativeFieldInfoPtr_audioSettings
+   F -  NativeFieldInfoPtr_gameSettings
+   F -  NativeFieldInfoPtr_jitter_globalCam
+   F -  NativeFieldInfoPtr_defaultBrightness_color
+   F -  NativeFieldInfoPtr_maxBrightness_color
+   F -  NativeFieldInfoPtr_minBrightness_color
+   F -  NativeFieldInfoPtr_targetExposure
+   F -  NativeFieldInfoPtr_local_colorGrade
+   F -  NativeFieldInfoPtr_local_colorGradeStartingExposure
+   F -  NativeFieldInfoPtr_localVolume
+   F -  NativeFieldInfoPtr_game_currentMode
+   F -  NativeFieldInfoPtr_race_currentDetails
+   F -  NativeFieldInfoPtr_race_meetspotCurrentStrength
+   F -  NativeFieldInfoPtr_race_isRaceFixedType
+   F -  NativeFieldInfoPtr_race_fixAmount
+   F -  NativeFieldInfoPtr_race_DoubleOrNothingState
+   F -  NativeFieldInfoPtr_race_playerWonLastRace
+   F -  NativeFieldInfoPtr_doubleOrNothingActive
+   F -  NativeFieldInfoPtr_freezeAllVehicles
+   F -  NativeFieldInfoPtr_race_rewardMoney
+   F -  NativeFieldInfoPtr_race_rewardMoney_NightRep
+   F -  NativeFieldInfoPtr_race_rewardRep_ui
+   F -  NativeFieldInfoPtr_race_rewardRepStrength
+   F -  NativeFieldInfoPtr_race_rewardRep_total
+   F -  NativeFieldInfoPtr_race_rewardNightRep
+   F -  NativeFieldInfoPtr_race_rewardProfit
+   F -  NativeFieldInfoPtr_race_rewardsidebetCut
+   F -  NativeFieldInfoPtr_race_rewardDebt
+   F -  NativeFieldInfoPtr_race_playerCashTakenAtStart
+   F -  NativeFieldInfoPtr_race_bettingMoneyTakenAtStart
+   F -  NativeFieldInfoPtr_activeVendetta_info
+   F -  NativeFieldInfoPtr_player_Money
+   F -  NativeFieldInfoPtr_player_bettingLoanMoney
+   F -  NativeFieldInfoPtr_player_RepCurrentMeetSpot
+   F -  NativeFieldInfoPtr_player_currentMeetspot
+   F -  NativeFieldInfoPtr_player_RepCrew
+   F -  NativeFieldInfoPtr_player_NightRep
+   F -  NativeFieldInfoPtr_player_debt
+   F -  NativeFieldInfoPtr_raceCrewColor
+   F -  NativeFieldInfoPtr_player_raceCrew
+   F -  NativeFieldInfoPtr_player_Name
+   F -  NativeFieldInfoPtr_player_raceRecord_streak
+   F -  NativeFieldInfoPtr_player_raceRecordWins
+   F -  NativeFieldInfoPtr_player_raceRecordLoses
+   F -  NativeFieldInfoPtr_player_hasLostToSubBossTonight
+   F -  NativeFieldInfoPtr_player_hasRepayedTheirDebt
+   F -  NativeFieldInfoPtr_cacheCameraMode
+   F -  NativeFieldInfoPtr_racers_wonAgainst
+   F -  NativeFieldInfoPtr_allShopCarsSaved
+   F -  NativeFieldInfoPtr_player_currentDrivingCarSaveID
+   F -  NativeFieldInfoPtr_allOwnedCars
+   F -  NativeFieldInfoPtr_owned_homeGarages
+   F -  NativeFieldInfoPtr_livery_loadedTextureString
+   F -  NativeFieldInfoPtr_allParts_debug
+   F -  NativeFieldInfoPtr_localParts_debug
+   F -  NativeFieldInfoPtr_localParts_old_debug
+   F -  NativeFieldInfoPtr_carParts
+   F -  NativeFieldInfoPtr_savedPartTypes
+   F -  NativeFieldInfoPtr_storageParts_ext
+   F -  NativeFieldInfoPtr_storageParts_int
+   F -  NativeFieldInfoPtr_storageParts_whl
+   F -  NativeFieldInfoPtr_storageParts_eng
+   F -  NativeFieldInfoPtr_storageParts_han
+   F -  NativeFieldInfoPtr_sellingPart
+   F -  NativeFieldInfoPtr_foundPartInStorage
+   F -  NativeFieldInfoPtr_allOwnedEngines
+   F -  NativeFieldInfoPtr_ownedParts
+   F -  NativeFieldInfoPtr_stringCodes_car
+   F -  NativeFieldInfoPtr_race_wasRestarted
+   F -  NativeFieldInfoPtr_racefix_nightCount
+   F -  NativeFieldInfoPtr_raceFix_character
+   F -  NativeFieldInfoPtr_current_challengeSpot
+   F -  NativeFieldInfoPtr_meetSpot_underAttack
+   F -  NativeFieldInfoPtr_attackingCrew
+   F -  NativeFieldInfoPtr_targetBoss
+   F -  NativeFieldInfoPtr_recordChanges
+   F -  NativeFieldInfoPtr_diag_targetRecordChange
+   F -  NativeFieldInfoPtr_meetspot_attack_debug
+   F -  NativeFieldInfoPtr_player_hasBeenOutside
+   F -  NativeFieldInfoPtr_meetspots_changedOwnership
+   F -  NativeFieldInfoPtr_meetspotAttacks_doneTonight
+   F -  NativeFieldInfoPtr_newMeetspotCrew_cheat
+   F -  NativeFieldInfoPtr_meetSpot_listContainer
+   F -  NativeFieldInfoPtr_meetSpots_visited
+   F -  NativeFieldInfoPtr_nightEnd
+   F -  NativeFieldInfoPtr_nightEnd_vhsEdgeCase
+   F -  NativeFieldInfoPtr_totalNightCount
+   F -  NativeFieldInfoPtr_loading_loadingIsFinished
+   F -  NativeFieldInfoPtr_loading_animationFadeIsFinished
+   F -  NativeFieldInfoPtr_loading_StayInLoadingScreen
+   F -  NativeFieldInfoPtr_loading_wasLoading
+   F -  NativeFieldInfoPtr_loading_crossFadeTime
+   F -  NativeFieldInfoPtr_loading_crossFadeDirection
+   F -  NativeFieldInfoPtr_loading_sceneToLoad
+   F -  NativeFieldInfoPtr_meetspot_playerParkingSpot_Index
+   F -  NativeFieldInfoPtr_loading_playerSpawnRotation
+   F -  NativeFieldInfoPtr_loading_indexOfLastMeetSpot
+   F -  NativeFieldInfoPtr_loading_currentHomegarage
+   F -  NativeFieldInfoPtr_carStatsEdgeCase_currentHomegarage
+   F -  NativeFieldInfoPtr_skyBoxes
+   F -  NativeFieldInfoPtr_fog_start
+   F -  NativeFieldInfoPtr_fog_end
+   F -  NativeFieldInfoPtr_skyboxMaterial
+   F -  NativeFieldInfoPtr_skybox_exposurePlayerSpeed
+   F -  NativeFieldInfoPtr_skyboxLerp
+   F -  NativeFieldInfoPtr_rotationStart
+   F -  NativeFieldInfoPtr_rotationEnd
+   F -  NativeFieldInfoPtr_skybox_exposureModifier
+   F -  NativeFieldInfoPtr_currentRegion
+   F -  NativeFieldInfoPtr_timeSpeedHour
+   F -  NativeFieldInfoPtr_timeHour
+   F -  NativeFieldInfoPtr_timeHourTarget
+   F -  NativeFieldInfoPtr_timeMinutes
+   F -  NativeFieldInfoPtr_timeDayCount
+   F -  NativeFieldInfoPtr_timePauseClock
+   F -  NativeFieldInfoPtr_timeHourString
+   F -  NativeFieldInfoPtr_timeMinutesString
+   F -  NativeFieldInfoPtr_time_PMAM
+   F -  NativeFieldInfoPtr_timeOfDay
+   F -  NativeFieldInfoPtr_daySkyLerp
+   F -  NativeFieldInfoPtr_skyLerpCurve
+   F -  NativeFieldInfoPtr_skyLerp
+   F -  NativeFieldInfoPtr_overwriteSky
+   F -  NativeFieldInfoPtr_fog_fullDay_1
+   F -  NativeFieldInfoPtr_fog_fullNight_1
+   F -  NativeFieldInfoPtr_fog_fullDay_2
+   F -  NativeFieldInfoPtr_fog_fullNight_2
+   F -  NativeFieldInfoPtr_fog_fullDayAlpha_1
+   F -  NativeFieldInfoPtr_fog_fullNightAlpha_1
+   F -  NativeFieldInfoPtr_fog_fullDayAlpha_2
+   F -  NativeFieldInfoPtr_fog_fullNightAlpha_2
+   F -  NativeFieldInfoPtr_fog_gradient
+   F -  NativeFieldInfoPtr_colorKey
+   F -  NativeFieldInfoPtr_alphaKey
+   F -  NativeFieldInfoPtr_lensFlares
+   F -  NativeFieldInfoPtr_ratioMulti
+   F -  NativeFieldInfoPtr_photomodeIsActive
+   F -  NativeFieldInfoPtr_photomodeUI
+   F -  NativeFieldInfoPtr_photomode_UI_object
+   F -  NativeFieldInfoPtr_nothingPP
+   F -  NativeFieldInfoPtr_originalCameraTransform
+   F -  NativeFieldInfoPtr_originalCameraRot
+   F -  NativeFieldInfoPtr_traffic_velocity
+   F -  NativeFieldInfoPtr_traffic_AngularVelocity
+   F -  NativeFieldInfoPtr_saveVelocity_player
+   F -  NativeFieldInfoPtr_saveAngularVelocity_player
+   F -  NativeFieldInfoPtr_saveVelocity_camera
+   F -  NativeFieldInfoPtr_saveAngularVelocity_camera
+   F -  NativeFieldInfoPtr_targetDistance
+   F -  NativeFieldInfoPtr_music_currentlyFading
+   F -  NativeFieldInfoPtr_musicSource
+   F -  NativeFieldInfoPtr_musicSourceVol_overwrite
+   F -  NativeFieldInfoPtr_music_State
+   F -  NativeFieldInfoPtr_music_StateCACHE
+   F -  NativeFieldInfoPtr_music_timeCache
+   F -  NativeFieldInfoPtr_music_nextState
+   F -  NativeFieldInfoPtr_music_isSongPlaying
+   F -  NativeFieldInfoPtr_music_songTime
+   F -  NativeFieldInfoPtr_music_songTimeCache
+   F -  NativeFieldInfoPtr_music_mixerVol
+   F -  NativeFieldInfoPtr_music_currentTypeListLength
+   F -  NativeFieldInfoPtr_phoneIsActive
+   F -  NativeFieldInfoPtr_phoneMenu_onClip
+   F -  NativeFieldInfoPtr_phoneMenu_offClip
+   F -  NativeFieldInfoPtr_phoneMenu_input
+   F -  NativeFieldInfoPtr_menu_audioSource
+   F -  NativeFieldInfoPtr_menu_mixer
+   F -  NativeFieldInfoPtr_phoneMenu_playOff
+   F -  NativeFieldInfoPtr_nowPlaying
+   F -  NativeFieldInfoPtr_nowPlayingUnload
+   F -  NativeFieldInfoPtr_lastSong
+   F -  NativeFieldInfoPtr_music_currentSongIndex
+   F -  NativeFieldInfoPtr_UI_camPrefab
+   F -  NativeFieldInfoPtr_UI_cam
+   F -  NativeFieldInfoPtr_UI_Data
+   F -  NativeFieldInfoPtr_genericVol_Target
+   F -  NativeFieldInfoPtr_genericVol_Original
+   F -  NativeFieldInfoPtr_car_genericVol_Target
+   F -  NativeFieldInfoPtr_car_genericVol_Original
+   F -  NativeFieldInfoPtr_car_engineVol_Target
+   F -  NativeFieldInfoPtr_car_engineVol_Original
+   F -  NativeFieldInfoPtr_mixersVol_Fade
+   F -  NativeFieldInfoPtr_mixersCinematicVol_Fade
+   F -  NativeFieldInfoPtr_mixersCarVol_Fade
+   F -  NativeFieldInfoPtr_mixersOverwrite
+   F -  NativeFieldInfoPtr_musicVol_Target
+   F -  NativeFieldInfoPtr_musicVol_Original
+   F -  NativeFieldInfoPtr_musicVol_Fade
+   F -  NativeFieldInfoPtr_ambient_SoundSource
+   F -  NativeFieldInfoPtr_ambient_SoundVolume
+   F -  NativeFieldInfoPtr_reflectionProbe_sky
+   F -  NativeFieldInfoPtr_renderIDSky
+   F -  NativeFieldInfoPtr_reflection_sky
+   F -  NativeFieldInfoPtr_updateSkyProbe
+   F -  NativeFieldInfoPtr_skyReflectionMats
+   F -  NativeFieldInfoPtr_failedToPassRestrictions
+   F -  NativeFieldInfoPtr_playerCar
+   F -  NativeFieldInfoPtr_playerCache_carID
+   F -  NativeFieldInfoPtr_playerCache_fuel
+   F -  NativeFieldInfoPtr_playerCache_fuelType
+   F -  NativeFieldInfoPtr_playerCache_oilTemp
+   F -  NativeFieldInfoPtr_playerCache_waterTemp
+   F -  NativeFieldInfoPtr_playerCache_engineHealth
+   F -  NativeFieldInfoPtr_playerCache_odometerTarget
+   F -  NativeFieldInfoPtr_playerCache_odometerAtLastOilChange
+   F -  NativeFieldInfoPtr_playerCache_brakeTemp
+   F -  NativeFieldInfoPtr_playerCache_nosTank
+   F -  NativeFieldInfoPtr_playerCache_dirtStartMileage
+   F -  NativeFieldInfoPtr_fuelFreeze
+   F -  NativeFieldInfoPtr_drivingScene_returningToGame
+   F -  NativeFieldInfoPtr_floatingPoint_drivingScene
+   F -  NativeFieldInfoPtr_findObjects
+   F -  NativeFieldInfoPtr_floatingPointCorrection
+   F -  NativeFieldInfoPtr_floatingPointCorrection_trails
+   F -  NativeFieldInfoPtr_floatingPoint_correctionThreshold
+   F -  NativeFieldInfoPtr_floatingPoint_debugCarDistance
+   F -  NativeFieldInfoPtr_floatingPoint_navMeshOffset
+   F -  NativeFieldInfoPtr_debugCall
+   F -  NativeFieldInfoPtr_fps
+   F -  NativeFieldInfoPtr_instancedMaterialsToDestroy
+   F -  NativeFieldInfoPtr_screenResolutions
+   F -  NativeFieldInfoPtr_noPlayerData
+   F -  NativeFieldInfoPtr_player_hasCompletedIntro
+   F -  NativeFieldInfoPtr_filteredResolutions
+   F -  NativeFieldInfoPtr_screenResolutionsCount
+   F -  NativeFieldInfoPtr_es3_settings
+   F -  NativeFieldInfoPtr_simulateSharingViolation
+   F -  NativeFieldInfoPtr_haveBackedupSave
+   F -  NativeFieldInfoPtr_saveCorrupted
+   F -  NativeFieldInfoPtr__player_outOfFuel
+   F -  NativeFieldInfoPtr_no_pauseGame
+   F -  NativeFieldInfoPtr_lensflareCamera
+   F -  NativeFieldInfoPtr_master_Mixer
+   F -  NativeFieldInfoPtr_unlockCursor
+   F -  NativeFieldInfoPtr_DoNstart_noPauseEdgeCase
+   F -  NativeFieldInfoPtr_loadHandle_music
+   F -  NativeFieldInfoPtr_lastLoadedSong
+   F -  NativeFieldInfoPtr_playingNewSong
+   F -  NativeFieldInfoPtr_music_speedVol
+   F -  NativeFieldInfoPtr_speedFade_music_speedVol
+   F -  NativeFieldInfoPtr_music_timeLerpSpeed
+   F -  NativeFieldInfoPtr_music_timeLerpSpeedMax
+   F -  NativeFieldInfoPtr_music_totalLerp
+   F -  NativeFieldInfoPtr_music_speedLerp
+   F -  NativeFieldInfoPtr_music_timeLerp
+   F -  NativeFieldInfoPtr_speedFade_speedLerp
+   F -  NativeFieldInfoPtr_musicVol_speedCurve
+   F -  NativeFieldInfoPtr_musicSpeedFade_maxSpeed
+   F -  NativeFieldInfoPtr_musicSpeedFade_minSpeed
+   F -  NativeFieldInfoPtr_actual_musicMaxSpeed
+   F -  NativeFieldInfoPtr_speedFade_maxSpeed
+   F -  NativeFieldInfoPtr_actual_speedFadeMaxSpeed
+   F -  NativeFieldInfoPtr_musicSpeedFade_lowPassCurve
+   F -  NativeFieldInfoPtr_musicSpeedFade_highPassMax
+   F -  NativeFieldInfoPtr_enginefadeOut
+   F -  NativeFieldInfoPtr_sounds_engineFadeOutMin
+   F -  NativeFieldInfoPtr_sounds_engineFadeOutAudioCurve
+   F -  NativeFieldInfoPtr_speedFX_highestSpeedLerp
+   F -  NativeFieldInfoPtr_windSound
+   F -  NativeFieldInfoPtr_windSB_volumeMod
+   F -  NativeFieldInfoPtr_target_windSB
+   F -  NativeFieldInfoPtr_target_windSB_Left
+   F -  NativeFieldInfoPtr_target_windSB_Right
+   F -  NativeFieldInfoPtr_windSB_maxDistance
+   F -  NativeFieldInfoPtr_windSB_minDistance
+   F -  NativeFieldInfoPtr_windSB_rayDistance
+   F -  NativeFieldInfoPtr_gameIsPaused
+   F -  NativeFieldInfoPtr_pausePrefab
+   F -  NativeFieldInfoPtr_spawnedUI
+   F -  NativeFieldInfoPtr_pauseMenu_startPosition
+   F -  NativeFieldInfoPtr_pauseMenu_startRotation
+   F -  NativeFieldInfoPtr_freeze_playerSpeed
+   F -  NativeFieldInfoPtr_fastTravel_coolDown
+   F -  NativeFieldInfoPtr_nightEnd_totalProfit
+   F -  NativeFieldInfoPtr_nightEnd_totalRep
+   F -  NativeFieldInfoPtr_nightEnd_totalWins
+   F -  NativeFieldInfoPtr_nightEnd_totalLosses
+   F -  NativeFieldInfoPtr_symptomsNightEnd_stopHolding
+   F -  NativeFieldInfoPtr_ambientVolCache
+   F -  NativeFieldInfoPtr_currenthomegarage
+   F -  NativeFieldInfoPtr_currentmeetspot
+   F -  NativeFieldInfoPtr_garageCache
+   F -  NativeFieldInfoPtr_raceReward_strengthCurve
+   F -  NativeFieldInfoPtr_debug_timeOfDay
+   F -  NativeFieldInfoPtr_resetTOD
+   F -  NativeFieldInfoPtr_loadingScene_loaded
+   F -  NativeFieldInfoPtr_reloadingCurrentScene
+   F -  NativeFieldInfoPtr_currentlyLoaded_scene
+   F -  NativeFieldInfoPtr_playingSound
+   F -  NativeFieldInfoPtr_vhsAnimPlaying
+   F -  NativeFieldInfoPtr_vhsBlip_timer
+   F -  NativeFieldInfoPtr_vhsBlip_vhs
+   F -  NativeFieldInfoPtr_vhsBlip_vhsType
+   F -  NativeFieldInfoPtr_vhsBlip_vhsEnabled
+   F -  NativeFieldInfoPtr_bloomBlipPlaying
+   F -  NativeFieldInfoPtr_bloomBlipAnimCurve
+   F -  NativeMethodInfoPtr_eventMode_addTimeToLeaderboard_Public_Void_TimeSpan_0
+   F -  NativeMethodInfoPtr_clearAllSaveData_Public_IEnumerator_0
+   F -  NativeMethodInfoPtr_quit_gameStart_Public_Void_0
+   F -  NativeMethodInfoPtr_quit_game_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_get_RCCSettings_Private_get_RCC_Settings_0
+   F -  NativeMethodInfoPtr_get_Instance_Public_Static_get_GodConstant_0
+   F -  NativeMethodInfoPtr_getMeetSpotRep_Public_Int32_MeetSpots_All_0
+   F -  NativeMethodInfoPtr_getMeetspot_saveID_Public_String_MeetSpots_All_0
+   F -  NativeMethodInfoPtr_Awake_Private_Void_0
+   F -  NativeMethodInfoPtr_getPartList_Public_Il2CppReferenceArray_1_customization_partCategory_AssetReference_0
+   F -  NativeMethodInfoPtr_graphics_setFPSmode_Public_Void_graphics_fpsMode_0
+   F -  NativeMethodInfoPtr_graphicsSettings_save_Public_Void_0
+   F -  NativeMethodInfoPtr_audioSettings_save_Public_Void_0
+   F -  NativeMethodInfoPtr_audioSettings_load_Public_Void_0
+   F -  NativeMethodInfoPtr_gameSettings_save_Public_Void_0
+   F -  NativeMethodInfoPtr_gameSettings_load_Public_Void_0
+   F -  NativeMethodInfoPtr_apply_lightQuality_Public_Void_0
+   F -  NativeMethodInfoPtr_apply_gameCamNoise_Public_Void_0
+   F -  NativeMethodInfoPtr_apply_brightnessLocal_Public_Void_PostProcessVolume_0
+   F -  NativeMethodInfoPtr_getRaceTypeString_Public_String_RaceType_0
+   F -  NativeMethodInfoPtr_race_assignDetails_Public_Void_car_overwrite_Int32_raceSpot_Int32_Boolean_Race_RaceType_MeetSpots_All_Race_Crews_Boolean_0
+   F -  NativeMethodInfoPtr_getBettingMoney_Public_Int32_0
+   F -  NativeMethodInfoPtr_canPlayerAffordCost_Public_Boolean_Int32_Boolean_0
+   F -  NativeMethodInfoPtr_player_nightRepDisplay_Public_Single_Single_0
+   F -  NativeMethodInfoPtr_race_crewNameString_Public_String_Race_Crews_0
+   F -  NativeMethodInfoPtr_getCrewUIColor_Public_Color_Race_Crews_0
+   F -  NativeMethodInfoPtr_ShuffleArray_Public_Void_Il2CppArrayBase_1_T_0
+   F -  NativeMethodInfoPtr_shopCarsResetDealerCars_Public_Void_String_0
+   F -  NativeMethodInfoPtr_shopCarSave_Public_ShopCar_SaveElement_car_overwrite_String_String_0
+   F -  NativeMethodInfoPtr_saveCurrentDrivingCar_Public_Void_Int32_0
+   F -  NativeMethodInfoPtr_loadCurrentDrivingCar_Public_Int32_0
+   F -  NativeMethodInfoPtr_livery_loadTexture_Public_Texture2D_String_Boolean_0
+   F -  NativeMethodInfoPtr_CarDeleteSave_Public_Void_Int32_Boolean_0
+   F -  NativeMethodInfoPtr_saveCar_firstTime_Public_IEnumerator_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_saveCar_ownedCar_Public_IEnumerator_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_loadAllCarEngines_Public_Void_0
+   F -  NativeMethodInfoPtr_saveCarEngine_Public_Void_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_saveCarParts_Public_Void_CarLocalCustom_SaveParts_Boolean_0
+   F -  NativeMethodInfoPtr_saveElementMatch_Private_Boolean_CarPart_SaveElement_CarPart_SaveElement_0
+   F -  NativeMethodInfoPtr_save_UpdateRemovedReplaced_Parts_Private_Void_CarLocalCustom_List_1_CarPart_SaveElement_List_1_CarPart_SaveElement_List_1_CarPart_SaveElement_SaveParts_0
+   F -  NativeMethodInfoPtr_updateSaveElement_Private_Boolean_CarPart_SaveElement_Boolean_List_1_CarPart_SaveElement_0
+   F -  NativeMethodInfoPtr_car_saveCarParts_Private_Void_SaveParts_CarLocalCustom_Boolean_0
+   F -  NativeMethodInfoPtr_load_allStorageParts_Public_Void_SaveParts_ChassisType_0
+   F -  NativeMethodInfoPtr_carPart_saveLooseCarPart_Public_Void_CarPart_0
+   F -  NativeMethodInfoPtr_temp_canSellPartNow_Public_Boolean_CarPart_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_carPart_sellCarPart_Public_IEnumerator_CarPart_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_save_subParts_Public_Void_CarPart_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_carPaint_assignValues_Public_Car_Paint_Car_Paint_Material_0
+   F -  NativeMethodInfoPtr_partName_Public_String_CarPart_PartNameTypes_0
+   F -  NativeMethodInfoPtr_partCategoryName_Public_String_PartType_0
+   F -  NativeMethodInfoPtr_subPartName_Public_String_SubPartType_0
+   F -  NativeMethodInfoPtr_carChassisName_Public_String_ChassisType_0
+   F -  NativeMethodInfoPtr_carModelName_Public_String_ModelType_Boolean_0
+   F -  NativeMethodInfoPtr_carEngineName_Public_String_EngineType_0
+   F -  NativeMethodInfoPtr_carModelPrice_Public_Single_ModelType_0
+   F -  NativeMethodInfoPtr_engineModelPrice_Public_Single_EngineType_0
+   F -  NativeMethodInfoPtr_saveCarPart_Public_Void_ChassisType_0
+   F -  NativeMethodInfoPtr_houseGarageSaveID_Public_String_HouseSaveID_0
+   F -  NativeMethodInfoPtr_homeGarageLoadCars_Public_List_1_Int32_HouseSaveID_0
+   F -  NativeMethodInfoPtr_GetColorNameFromColor_Public_Static_String_Color_0
+   F -  NativeMethodInfoPtr_getStringCodes_Public_String_String_0
+   F -  NativeMethodInfoPtr_checkForDoubleOrNothing_Public_Boolean_0
+   F -  NativeMethodInfoPtr_checkForGameEvent_Public_Void_phoneCall_time_0
+   F -  NativeMethodInfoPtr_loanShark_takeCar_Public_Boolean_0
+   F -  NativeMethodInfoPtr_gameEvent_finalBossWin_Public_Void_0
+   F -  NativeMethodInfoPtr_gameEvent_meetspotAttackAfter_Public_Void_0
+   F -  NativeMethodInfoPtr_gameEvent_loanShark_Public_Void_0
+   F -  NativeMethodInfoPtr_gameEvent_raceFixing_Public_Void_Boolean_PhoneCall_Queue_0
+   F -  NativeMethodInfoPtr_gameEvent_doubleOrNothing_Public_Void_0
+   F -  NativeMethodInfoPtr_meetSpot_name_Public_String_MeetSpots_All_0
+   F -  NativeMethodInfoPtr_gameEvent_meetSpotAttack_Private_Void_0
+   F -  NativeMethodInfoPtr_meetSpot_attack_driveToMeet_Public_IEnumerator_0
+   F -  NativeMethodInfoPtr_getTeamBoss_Public_character_carPrefab_Race_Crews_Boolean_0
+   F -  NativeMethodInfoPtr_getTeamMember_Public_character_carPrefab_Race_Crews_Boolean_0
+   F -  NativeMethodInfoPtr_getMeetspotStrength_Public_Single_MeetSpots_All_0
+   F -  NativeMethodInfoPtr_local_worldConflicts_update_Public_Void_0
+   F -  NativeMethodInfoPtr_refresh_meetspotOwnerships_Private_Void_0
+   F -  NativeMethodInfoPtr_rollFor_challengeSpotOwnerships_Private_Void_0
+   F -  NativeMethodInfoPtr_rollForMeetspotAttack_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_getMeetSpotOwnerships_Public_List_1_Race_Crews_MeetSpots_All_Race_Crews_0
+   F -  NativeMethodInfoPtr_crewChange_cheatSTART_Public_Void_0
+   F -  NativeMethodInfoPtr_crewChange_cheat_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_meetSpot_findNewOwnership_Public_Void_MeetSpots_All_Race_Crews_0
+   F -  NativeMethodInfoPtr_getCurrentRegionUI_Public_Il2CppStringArray_RegionCollider_ID_0
+   F -  NativeMethodInfoPtr_getRestrictionsOfCrew_Public_Race_Restrictions_Race_Crews_0
+   F -  NativeMethodInfoPtr_getRestrictionsText_Public_String_Race_Restrictions_0
+   F -  NativeMethodInfoPtr_doesCarPassRestriction_Public_Boolean_Race_Restrictions_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_player_updateCarCacheStats_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_player_loadCarStats_Public_Void_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_getFuelName_Public_String_Car_FuelType_0
+   F -  NativeMethodInfoPtr_player_fuelCheck_Public_IEnumerator_CarLocalCustom_0
+   F -  NativeMethodInfoPtr_destroyInstancedMaterials_Public_Void_0
+   F -  NativeMethodInfoPtr_getRaceCrewFromInt_Public_Static_Race_Crews_Int32_0
+   F -  NativeMethodInfoPtr_setRaceCrewFromInt_Public_Static_Int32_Race_Crews_0
+   F -  NativeMethodInfoPtr_getCacheSave_Public_ES3Settings_0
+   F -  NativeMethodInfoPtr_saveGame_Public_Void_0
+   F -  NativeMethodInfoPtr_createSingletonScene_Private_Void_0
+   F -  NativeMethodInfoPtr_Start_Private_Void_0
+   F -  NativeMethodInfoPtr_player_outOfFuel_Public_Void_0
+   F -  NativeMethodInfoPtr_refresh_masterLevel_Public_Void_0
+   F -  NativeMethodInfoPtr_OnApplicationFocus_Private_Void_Boolean_0
+   F -  NativeMethodInfoPtr_Update_Private_Void_0
+   F -  NativeMethodInfoPtr_FixedUpdate_Private_Void_0
+   F -  NativeMethodInfoPtr_MobilePhoneInputs_Private_Void_0
+   F -  NativeMethodInfoPtr_music_playSong_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_music_findNextSong_Private_IEnumerator_Music_State_Boolean_0
+   F -  NativeMethodInfoPtr_music_refreshStateSettings_Private_Void_0
+   F -  NativeMethodInfoPtr_change_Music_Private_IEnumerator_Music_State_Boolean_0
+   F -  NativeMethodInfoPtr_change_MusicStart_Public_Void_Music_State_Boolean_0
+   F -  NativeMethodInfoPtr_engineMusicSpeedFade_Private_Void_0
+   F -  NativeMethodInfoPtr_windNoise_raycasts_Private_Void_0
+   F -  NativeMethodInfoPtr_pauseGame_startRaceFinish_Public_pauseMenu_Boolean_0
+   F -  NativeMethodInfoPtr_pauseGame_endRaceFinish_Public_Void_0
+   F -  NativeMethodInfoPtr_pauseGame_start_Public_Void_CarMenu_StateType_0
+   F -  NativeMethodInfoPtr_pauseGame_end_Public_Void_0
+   F -  NativeMethodInfoPtr_checkForNightEnd_Public_Boolean_Single_0
+   F -  NativeMethodInfoPtr_canPlayer_fastTravel_Public_Boolean_0
+   F -  NativeMethodInfoPtr_nightEnd_start_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_nightEnd__Private_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_freezeVehicles_Public_Void_0
+   F -  NativeMethodInfoPtr_UnfreezeVehicles_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_startPhotomode_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_startPhotomode__Private_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_quitPhotomode_destroy_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_quitPhotomode_Public_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_jumpToGarage_start_Public_Void_0
+   F -  NativeMethodInfoPtr_jumpToGarage_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_spawnUICam_Public_Void_0
+   F -  NativeMethodInfoPtr_changeMoneyRep_Public_Void_Int32_Single_MeetSpots_All_Single_Int32_Int32_0
+   F -  NativeMethodInfoPtr_raceRewards_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_addTime_Public_Void_Single_0
+   F -  NativeMethodInfoPtr_advanceTime_Public_Void_Single_0
+   F -  NativeMethodInfoPtr_Time_newHour_Private_Void_0
+   F -  NativeMethodInfoPtr_setTimeFromSkylerp_Public_Void_0
+   F -  NativeMethodInfoPtr_reset_timeOfDayDebug_Private_Void_0
+   F -  NativeMethodInfoPtr_reset_timeOfDay_Public_Void_0
+   F -  NativeMethodInfoPtr_TimeOfDay_Private_Void_0
+   F -  NativeMethodInfoPtr_fog_TimeOfDay_Private_Void_0
+   F -  NativeMethodInfoPtr_GenericLensFlares_Public_Void_LensFlare_Single_Single_0
+   F -  NativeMethodInfoPtr_LoadingScreen_Stop_Public_Void_Boolean_Boolean_0
+   F -  NativeMethodInfoPtr_Play_Ambient_Noise_Public_Void_AudioClip_Single_0
+   F -  NativeMethodInfoPtr_fadeAmbientSound_Private_IEnumerator_AudioClip_0
+   F -  NativeMethodInfoPtr_startLoad_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_StartLoad_Public_IEnumerator_Boolean_String_0
+   F -  NativeMethodInfoPtr_Play_UISound__Public_Void_AudioClip_Single_Single_0
+   F -  NativeMethodInfoPtr_Play_UISound_Private_IEnumerator_AudioClip_Single_Single_0
+   F -  NativeMethodInfoPtr_start_vhsBlip_Public_Void_vhs_blipType_postVHSPro_0
+   F -  NativeMethodInfoPtr_vhs_blip_Private_Void_0
+   F -  NativeMethodInfoPtr_bloom_blip_Public_Void_PostProcessVolume_0
+   F -  NativeMethodInfoPtr_bloom_blipAnim_Private_IEnumerator_PostProcessVolume_0
+   F -  NativeMethodInfoPtr_refreshSkyProbeMats_Public_Void_0
+   F -  NativeMethodInfoPtr_skyProbe_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   P  eventMode getset
+   P List`1 all_leaderboardTimes getset
+   P  launchedAlready getset
+   P  player_hasAutoGear getset
+   P car_overwrite playerCar_overwrite getset
+   P  GLOBAL_PATREON_MODE getset
+   P  quittingGame getset
+   P RCC_Settings RCCSettingsInstance getset
+   P GodConstant _instance getset
+   P  global_debugMode getset
+   P List`1 usedGenDiaglogues getset
+   P Scene_currentType scene_currentType getset
+   P Scene_currentType sceneType_cacheGeneral getset
+   P Scene_currentType sceneType_cache getset
+   P  playerId getset
+   P Player player getset
+   P  debugCar_Int getset
+   P sceneManager_traffic trafficManager getset
+   P CarParent carParent getset
+   P  phoneCall_currentActive getset
+   P  cinematic_playing getset
+   P  cinematic_playing_overwriteHideHint getset
+   P  currently_loadingSZ getset
+   P  currently_loadingSZ_buildings getset
+   P AsyncOperationHandle`1 loadHandle getset
+   P  debug_PartList getset
+   P GraphicsSettings graphicsSettings getset
+   P AudioSettings audioSettings getset
+   P GameSettings gameSettings getset
+   P postVHSPro jitter_globalCam getset
+   P Color defaultBrightness_color getset
+   P Color maxBrightness_color getset
+   P Color minBrightness_color getset
+   P  targetExposure getset
+   P ColorGrading local_colorGrade getset
+   P  local_colorGradeStartingExposure getset
+   P PostProcessVolume localVolume getset
+   P Game_currentMode game_currentMode getset
+   P race_details race_currentDetails getset
+   P  race_meetspotCurrentStrength getset
+   P PhoneCall_Queue race_isRaceFixedType getset
+   P  race_fixAmount getset
+   P Race_DoubleOrNothingState race_DoubleOrNothingState getset
+   P  race_playerWonLastRace getset
+   P  doubleOrNothingActive getset
+   P  freezeAllVehicles getset
+   P  race_rewardMoney getset
+   P  race_rewardMoney_NightRep getset
+   P  race_rewardRep_ui getset
+   P  race_rewardRepStrength getset
+   P  race_rewardRep_total getset
+   P  race_rewardNightRep getset
+   P  race_rewardProfit getset
+   P  race_rewardsidebetCut getset
+   P  race_rewardDebt getset
+   P  race_playerCashTakenAtStart getset
+   P  race_bettingMoneyTakenAtStart getset
+   P Vendetta_Holder activeVendetta_info getset
+   P  player_Money getset
+   P  player_bettingLoanMoney getset
+   P  player_RepCurrentMeetSpot getset
+   P MeetSpots_All player_currentMeetspot getset
+   P  player_RepCrew getset
+   P  player_NightRep getset
+   P  player_debt getset
+   P  raceCrewColor getset
+   P Race_Crews player_raceCrew getset
+   P  player_Name getset
+   P  player_raceRecord_streak getset
+   P  player_raceRecordWins getset
+   P  player_raceRecordLoses getset
+   P  player_hasLostToSubBossTonight getset
+   P  player_hasRepayedTheirDebt getset
+   P CameraMode cacheCameraMode getset
+   P List`1 racers_wonAgainst getset
+   P List`1 allShopCarsSaved getset
+   P  player_currentDrivingCarSaveID getset
+   P List`1 allOwnedCars getset
+   P List`1 owned_homeGarages getset
+   P  livery_loadedTextureString getset
+   P List`1 allParts_debug getset
+   P List`1 localParts_debug getset
+   P List`1 localParts_old_debug getset
+   P List`1 carParts getset
+   P List`1 savedPartTypes getset
+   P List`1 storageParts_ext getset
+   P List`1 storageParts_int getset
+   P List`1 storageParts_whl getset
+   P List`1 storageParts_eng getset
+   P List`1 storageParts_han getset
+   P  sellingPart getset
+   P  foundPartInStorage getset
+   P List`1 allOwnedEngines getset
+   P List`1 ownedParts getset
+   P CarLocalCustom stringCodes_car getset
+   P  race_wasRestarted getset
+   P  racefix_nightCount getset
+   P character_carPrefab raceFix_character getset
+   P meetspot_challenge current_challengeSpot getset
+   P changeScene meetSpot_underAttack getset
+   P Race_Crews attackingCrew getset
+   P character_carPrefab targetBoss getset
+   P List`1 recordChanges getset
+   P ChallengeSpot_recordChange diag_targetRecordChange getset
+   P  meetspot_attack_debug getset
+   P  player_hasBeenOutside getset
+   P List`1 meetspots_changedOwnership getset
+   P  meetspotAttacks_doneTonight getset
+   P  newMeetspotCrew_cheat getset
+   P container_meetSpots meetSpot_listContainer getset
+   P List`1 meetSpots_visited getset
+   P  nightEnd getset
+   P  nightEnd_vhsEdgeCase getset
+   P  totalNightCount getset
+   P  loading_loadingIsFinished getset
+   P  loading_animationFadeIsFinished getset
+   P  loading_StayInLoadingScreen getset
+   P  loading_wasLoading getset
+   P  loading_crossFadeTime getset
+   P  loading_crossFadeDirection getset
+   P  loading_sceneToLoad getset
+   P  meetspot_playerParkingSpot_Index getset
+   P Quaternion loading_playerSpawnRotation getset
+   P  loading_indexOfLastMeetSpot getset
+   P HouseSaveID loading_currentHomegarage getset
+   P homegarageSpot carStatsEdgeCase_currentHomegarage getset
+   P List`1 skyBoxes getset
+   P  fog_start getset
+   P  fog_end getset
+   P Material skyboxMaterial getset
+   P  skybox_exposurePlayerSpeed getset
+   P  skyboxLerp getset
+   P  rotationStart getset
+   P  rotationEnd getset
+   P  skybox_exposureModifier getset
+   P RegionCollider_ID currentRegion getset
+   P  timeSpeedHour getset
+   P  timeHour getset
+   P  timeHourTarget getset
+   P  timeMinutes getset
+   P  timeDayCount getset
+   P  timePauseClock getset
+   P  timeHourString getset
+   P  timeMinutesString getset
+   P  time_PMAM getset
+   P  timeOfDay getset
+   P  daySkyLerp getset
+   P AnimationCurve skyLerpCurve getset
+   P  skyLerp getset
+   P  overwriteSky getset
+   P Color fog_fullDay_1 getset
+   P Color fog_fullNight_1 getset
+   P Color fog_fullDay_2 getset
+   P Color fog_fullNight_2 getset
+   P  fog_fullDayAlpha_1 getset
+   P  fog_fullNightAlpha_1 getset
+   P  fog_fullDayAlpha_2 getset
+   P  fog_fullNightAlpha_2 getset
+   P Gradient fog_gradient getset
+   P  colorKey getset
+   P  alphaKey getset
+   P List`1 lensFlares getset
+   P  ratioMulti getset
+   P  photomodeIsActive getset
+   P photomode_UI photomodeUI getset
+   P photomode_UI photomode_UI_object getset
+   P LayerMask nothingPP getset
+   P Vector3 originalCameraTransform getset
+   P Vector3 originalCameraRot getset
+   P List`1 traffic_velocity getset
+   P List`1 traffic_AngularVelocity getset
+   P Vector3 saveVelocity_player getset
+   P Vector3 saveAngularVelocity_player getset
+   P Vector3 saveVelocity_camera getset
+   P Vector3 saveAngularVelocity_camera getset
+   P  targetDistance getset
+   P  music_currentlyFading getset
+   P AudioSource musicSource getset
+   P  musicSourceVol_overwrite getset
+   P Music_State music_State getset
+   P Music_State music_StateCACHE getset
+   P  music_timeCache getset
+   P  music_nextState getset
+   P  music_isSongPlaying getset
+   P  music_songTime getset
+   P  music_songTimeCache getset
+   P  music_mixerVol getset
+   P  music_currentTypeListLength getset
+   P  phoneIsActive getset
+   P AudioClip phoneMenu_onClip getset
+   P AudioClip phoneMenu_offClip getset
+   P AudioClip phoneMenu_input getset
+   P AudioSource menu_audioSource getset
+   P AudioMixerGroup menu_mixer getset
+   P  phoneMenu_playOff getset
+   P SoundtrackSong nowPlaying getset
+   P SoundtrackSong nowPlayingUnload getset
+   P SoundtrackSong lastSong getset
+   P  music_currentSongIndex getset
+   P UI_Cam UI_camPrefab getset
+   P UI_Cam UI_cam getset
+   P RCC_DashboardInputs UI_Data getset
+   P  genericVol_Target getset
+   P  genericVol_Original getset
+   P  car_genericVol_Target getset
+   P  car_genericVol_Original getset
+   P  car_engineVol_Target getset
+   P  car_engineVol_Original getset
+   P  mixersVol_Fade getset
+   P  mixersCinematicVol_Fade getset
+   P  mixersCarVol_Fade getset
+   P  mixersOverwrite getset
+   P  musicVol_Target getset
+   P  musicVol_Original getset
+   P  musicVol_Fade getset
+   P AudioSource ambient_SoundSource getset
+   P  ambient_SoundVolume getset
+   P ReflectionProbe reflectionProbe_sky getset
+   P  renderIDSky getset
+   P Texture reflection_sky getset
+   P  updateSkyProbe getset
+   P List`1 skyReflectionMats getset
+   P  failedToPassRestrictions getset
+   P RCC_CarControllerV3 playerCar getset
+   P  playerCache_carID getset
+   P  playerCache_fuel getset
+   P Car_FuelType playerCache_fuelType getset
+   P  playerCache_oilTemp getset
+   P  playerCache_waterTemp getset
+   P  playerCache_engineHealth getset
+   P  playerCache_odometerTarget getset
+   P  playerCache_odometerAtLastOilChange getset
+   P  playerCache_brakeTemp getset
+   P  playerCache_nosTank getset
+   P  playerCache_dirtStartMileage getset
+   P  fuelFreeze getset
+   P  drivingScene_returningToGame getset
+   P drivingScene floatingPoint_drivingScene getset
+   P  findObjects getset
+   P  floatingPointCorrection getset
+   P  floatingPointCorrection_trails getset
+   P  floatingPoint_correctionThreshold getset
+   P  floatingPoint_debugCarDistance getset
+   P Vector3 floatingPoint_navMeshOffset getset
+   P  debugCall getset
+   P GameObject fps getset
+   P List`1 instancedMaterialsToDestroy getset
+   P  screenResolutions getset
+   P  noPlayerData getset
+   P  player_hasCompletedIntro getset
+   P List`1 filteredResolutions getset
+   P  screenResolutionsCount getset
+   P ES3Settings es3_settings getset
+   P  simulateSharingViolation getset
+   P  haveBackedupSave getset
+   P  saveCorrupted getset
+   P  _player_outOfFuel getset
+   P  no_pauseGame getset
+   P Camera lensflareCamera getset
+   P AudioMixerGroup master_Mixer getset
+   P  unlockCursor getset
+   P  DoNstart_noPauseEdgeCase getset
+   P AsyncOperationHandle`1 loadHandle_music getset
+   P SongTrack_ID lastLoadedSong getset
+   P  playingNewSong getset
+   P  music_speedVol getset
+   P  speedFade_music_speedVol getset
+   P  music_timeLerpSpeed getset
+   P  music_timeLerpSpeedMax getset
+   P  music_totalLerp getset
+   P  music_speedLerp getset
+   P  music_timeLerp getset
+   P  speedFade_speedLerp getset
+   P AnimationCurve musicVol_speedCurve getset
+   P  musicSpeedFade_maxSpeed getset
+   P  musicSpeedFade_minSpeed getset
+   P  actual_musicMaxSpeed getset
+   P  speedFade_maxSpeed getset
+   P  actual_speedFadeMaxSpeed getset
+   P AnimationCurve musicSpeedFade_lowPassCurve getset
+   P  musicSpeedFade_highPassMax getset
+   P  enginefadeOut getset
+   P  sounds_engineFadeOutMin getset
+   P AnimationCurve sounds_engineFadeOutAudioCurve getset
+   P  speedFX_highestSpeedLerp getset
+   P AudioSource windSound getset
+   P  windSB_volumeMod getset
+   P  target_windSB getset
+   P  target_windSB_Left getset
+   P  target_windSB_Right getset
+   P  windSB_maxDistance getset
+   P  windSB_minDistance getset
+   P  windSB_rayDistance getset
+   P  gameIsPaused getset
+   P pauseMenu pausePrefab getset
+   P pauseMenu spawnedUI getset
+   P Vector3 pauseMenu_startPosition getset
+   P Quaternion pauseMenu_startRotation getset
+   P  freeze_playerSpeed getset
+   P  fastTravel_coolDown getset
+   P  nightEnd_totalProfit getset
+   P  nightEnd_totalRep getset
+   P  nightEnd_totalWins getset
+   P  nightEnd_totalLosses getset
+   P  symptomsNightEnd_stopHolding getset
+   P  ambientVolCache getset
+   P homegarageSpot currenthomegarage getset
+   P meetSpot currentmeetspot getset
+   P changeScene garageCache getset
+   P AnimationCurve raceReward_strengthCurve getset
+   P  debug_timeOfDay getset
+   P  resetTOD getset
+   P  loadingScene_loaded getset
+   P  reloadingCurrentScene getset
+   P  currentlyLoaded_scene getset
+   P  playingSound getset
+   P  vhsAnimPlaying getset
+   P  vhsBlip_timer getset
+   P postVHSPro vhsBlip_vhs getset
+   P vhs_blipType vhsBlip_vhsType getset
+   P  vhsBlip_vhsEnabled getset
+   P  bloomBlipPlaying getset
+   P AnimationCurve bloomBlipAnimCurve getset
+   P RCC_Settings RCCSettings get
+   P GodConstant Instance get
+   M +  eventMode_addTimeToLeaderboard()
+   M + IEnumerator clearAllSaveData()
+   M +  quit_gameStart()
+   M + IEnumerator quit_game()
+   M + RCC_Settings get_RCCSettings()
+   M +s GodConstant get_Instance()
+   M +  getMeetSpotRep()
+   M +  getMeetspot_saveID()
+   M +  Awake()
+   M +  getPartList()
+   M +  graphics_setFPSmode()
+   M +  graphicsSettings_save()
+   M +  audioSettings_save()
+   M +  audioSettings_load()
+   M +  gameSettings_save()
+   M +  gameSettings_load()
+   M +  apply_lightQuality()
+   M +  apply_gameCamNoise()
+   M +  apply_brightnessLocal()
+   M +  getRaceTypeString()
+   M +  race_assignDetails()
+   M +  getBettingMoney()
+   M +  canPlayerAffordCost()
+   M +  player_nightRepDisplay()
+   M +  race_crewNameString()
+   M + Color getCrewUIColor(Race_Crews raceCrew)
+   M +  ShuffleArray()
+   M +  shopCarsResetDealerCars()
+   M +  shopCarSave()
+   M +  saveCurrentDrivingCar()
+   M +  loadCurrentDrivingCar()
+   M +  livery_loadTexture()
+   M +  CarDeleteSave()
+   M + IEnumerator saveCar_firstTime(CarLocalCustom carlocal)
+   M + IEnumerator saveCar_ownedCar(CarLocalCustom carlocal)
+   M +  loadAllCarEngines()
+   M +  saveCarEngine()
+   M +  saveCarParts()
+   M +  saveElementMatch()
+   M +  save_UpdateRemovedReplaced_Parts()
+   M +  updateSaveElement()
+   M +  car_saveCarParts()
+   M +  load_allStorageParts()
+   M +  carPart_saveLooseCarPart()
+   M +  temp_canSellPartNow()
+   M + IEnumerator carPart_sellCarPart(CarPart carPart, CarLocalCustom carlocal)
+   M +  save_subParts()
+   M + Car_Paint carPaint_assignValues(Car_Paint targetPaint, Material targetMaterial)
+   M +  partName()
+   M +  partCategoryName()
+   M +  subPartName()
+   M +  carChassisName()
+   M +  carModelName()
+   M +  carEngineName()
+   M +  carModelPrice()
+   M +  engineModelPrice()
+   M +  saveCarPart()
+   M +  houseGarageSaveID()
+   M +  homeGarageLoadCars()
+   M +s  GetColorNameFromColor()
+   M +  getStringCodes()
+   M +  checkForDoubleOrNothing()
+   M +  checkForGameEvent()
+   M +  loanShark_takeCar()
+   M +  gameEvent_finalBossWin()
+   M +  gameEvent_meetspotAttackAfter()
+   M +  gameEvent_loanShark()
+   M +  gameEvent_raceFixing()
+   M +  gameEvent_doubleOrNothing()
+   M +  meetSpot_name()
+   M +  gameEvent_meetSpotAttack()
+   M + IEnumerator meetSpot_attack_driveToMeet()
+   M +  getTeamBoss()
+   M +  getTeamMember()
+   M +  getMeetspotStrength()
+   M +  local_worldConflicts_update()
+   M +  refresh_meetspotOwnerships()
+   M +  rollFor_challengeSpotOwnerships()
+   M + IEnumerator rollForMeetspotAttack()
+   M + List`1 getMeetSpotOwnerships(MeetSpots_All meetSpot_ID, Race_Crews currentCrew)
+   M +  crewChange_cheatSTART()
+   M + IEnumerator crewChange_cheat()
+   M +  meetSpot_findNewOwnership()
+   M +  getCurrentRegionUI()
+   M + Race_Restrictions getRestrictionsOfCrew(Race_Crews targetCrew)
+   M +  getRestrictionsText()
+   M +  doesCarPassRestriction()
+   M +  player_updateCarCacheStats()
+   M +  player_loadCarStats()
+   M +  getFuelName()
+   M + IEnumerator player_fuelCheck(CarLocalCustom playerCar)
+   M +  destroyInstancedMaterials()
+   M +s  getRaceCrewFromInt()
+   M +s  setRaceCrewFromInt()
+   M + ES3Settings getCacheSave()
+   M +  saveGame()
+   M +  createSingletonScene()
+   M +  Start()
+   M +  player_outOfFuel()
+   M +  refresh_masterLevel()
+   M +  OnApplicationFocus()
+   M +  Update()
+   M +  FixedUpdate()
+   M +  MobilePhoneInputs()
+   M + IEnumerator music_playSong()
+   M +  music_findNextSong()
+   M +  music_refreshStateSettings()
+   M +  change_Music()
+   M +  change_MusicStart()
+   M +  engineMusicSpeedFade()
+   M +  windNoise_raycasts()
+   M +  pauseGame_startRaceFinish()
+   M +  pauseGame_endRaceFinish()
+   M +  pauseGame_start()
+   M +  pauseGame_end()
+   M +  checkForNightEnd()
+   M +  canPlayer_fastTravel()
+   M +  nightEnd_start()
+   M +  nightEnd_()
+   M +  freezeVehicles()
+   M +  UnfreezeVehicles()
+   M +  startPhotomode()
+   M +  startPhotomode_()
+   M +  quitPhotomode_destroy()
+   M +  quitPhotomode()
+   M +  jumpToGarage_start()
+   M + IEnumerator jumpToGarage()
+   M +  spawnUICam()
+   M +  changeMoneyRep()
+   M +  raceRewards()
+   M +  addTime()
+   M +  advanceTime()
+   M +  Time_newHour()
+   M +  setTimeFromSkylerp()
+   M +  reset_timeOfDayDebug()
+   M +  reset_timeOfDay()
+   M +  TimeOfDay()
+   M +  fog_TimeOfDay()
+   M +  GenericLensFlares()
+   M +  LoadingScreen_Stop()
+   M +  Play_Ambient_Noise()
+   M + IEnumerator fadeAmbientSound(AudioClip newClip)
+   M +  startLoad()
+   M +  StartLoad()
+   M +  Play_UISound_()
+   M +  Play_UISound()
+   M +  start_vhsBlip()
+   M +  vhs_blip()
+   M +  bloom_blip()
+   M + IEnumerator bloom_blipAnim(PostProcessVolume pp)
+   M +  refreshSkyProbeMats()
+   M + IEnumerator skyProbe()
+   M +  get_eventMode()
+   M +  set_eventMode()
+   M + List`1 get_all_leaderboardTimes()
+   M +  set_all_leaderboardTimes()
+   M +  get_launchedAlready()
+   M +  set_launchedAlready()
+   M +  get_player_hasAutoGear()
+   M +  set_player_hasAutoGear()
+   M + car_overwrite get_playerCar_overwrite()
+   M +  set_playerCar_overwrite()
+   M +  get_GLOBAL_PATREON_MODE()
+   M +  set_GLOBAL_PATREON_MODE()
+   M +  get_quittingGame()
+   M +  set_quittingGame()
+   M + RCC_Settings get_RCCSettingsInstance()
+   M +  set_RCCSettingsInstance()
+   M +s GodConstant get__instance()
+   M +s  set__instance()
+   M +  get_global_debugMode()
+   M +  set_global_debugMode()
+   M + List`1 get_usedGenDiaglogues()
+   M +  set_usedGenDiaglogues()
+   M + Scene_currentType get_scene_currentType()
+   M +  set_scene_currentType()
+   M + Scene_currentType get_sceneType_cacheGeneral()
+   M +  set_sceneType_cacheGeneral()
+   M + Scene_currentType get_sceneType_cache()
+   M +  set_sceneType_cache()
+   M +  get_playerId()
+   M +  set_playerId()
+   M + Player get_player()
+   M +  set_player()
+   M +  get_debugCar_Int()
+   M +  set_debugCar_Int()
+   M + sceneManager_traffic get_trafficManager()
+   M +  set_trafficManager()
+   M + CarParent get_carParent()
+   M +  set_carParent()
+   M +  get_phoneCall_currentActive()
+   M +  set_phoneCall_currentActive()
+   M +  get_cinematic_playing()
+   M +  set_cinematic_playing()
+   M +  get_cinematic_playing_overwriteHideHint()
+   M +  set_cinematic_playing_overwriteHideHint()
+   M +  get_currently_loadingSZ()
+   M +  set_currently_loadingSZ()
+   M +  get_currently_loadingSZ_buildings()
+   M +  set_currently_loadingSZ_buildings()
+   M + AsyncOperationHandle`1 get_loadHandle()
+   M +  set_loadHandle()
+   M +  get_debug_PartList()
+   M +  set_debug_PartList()
+   M + GraphicsSettings get_graphicsSettings()
+   M +  set_graphicsSettings()
+   M + AudioSettings get_audioSettings()
+   M +  set_audioSettings()
+   M + GameSettings get_gameSettings()
+   M +  set_gameSettings()
+   M + postVHSPro get_jitter_globalCam()
+   M +  set_jitter_globalCam()
+   M + Color get_defaultBrightness_color()
+   M +  set_defaultBrightness_color()
+   M + Color get_maxBrightness_color()
+   M +  set_maxBrightness_color()
+   M + Color get_minBrightness_color()
+   M +  set_minBrightness_color()
+   M +  get_targetExposure()
+   M +  set_targetExposure()
+   M + ColorGrading get_local_colorGrade()
+   M +  set_local_colorGrade()
+   M +  get_local_colorGradeStartingExposure()
+   M +  set_local_colorGradeStartingExposure()
+   M + PostProcessVolume get_localVolume()
+   M +  set_localVolume()
+   M + Game_currentMode get_game_currentMode()
+   M +  set_game_currentMode()
+   M + race_details get_race_currentDetails()
+   M +  set_race_currentDetails()
+   M +  get_race_meetspotCurrentStrength()
+   M +  set_race_meetspotCurrentStrength()
+   M + PhoneCall_Queue get_race_isRaceFixedType()
+   M +  set_race_isRaceFixedType()
+   M +  get_race_fixAmount()
+   M +  set_race_fixAmount()
+   M + Race_DoubleOrNothingState get_race_DoubleOrNothingState()
+   M +  set_race_DoubleOrNothingState()
+   M +  get_race_playerWonLastRace()
+   M +  set_race_playerWonLastRace()
+   M +  get_doubleOrNothingActive()
+   M +  set_doubleOrNothingActive()
+   M +  get_freezeAllVehicles()
+   M +  set_freezeAllVehicles()
+   M +  get_race_rewardMoney()
+   M +  set_race_rewardMoney()
+   M +  get_race_rewardMoney_NightRep()
+   M +  set_race_rewardMoney_NightRep()
+   M +  get_race_rewardRep_ui()
+   M +  set_race_rewardRep_ui()
+   M +  get_race_rewardRepStrength()
+   M +  set_race_rewardRepStrength()
+   M +  get_race_rewardRep_total()
+   M +  set_race_rewardRep_total()
+   M +  get_race_rewardNightRep()
+   M +  set_race_rewardNightRep()
+   M +  get_race_rewardProfit()
+   M +  set_race_rewardProfit()
+   M +  get_race_rewardsidebetCut()
+   M +  set_race_rewardsidebetCut()
+   M +  get_race_rewardDebt()
+   M +  set_race_rewardDebt()
+   M +  get_race_playerCashTakenAtStart()
+   M +  set_race_playerCashTakenAtStart()
+   M +  get_race_bettingMoneyTakenAtStart()
+   M +  set_race_bettingMoneyTakenAtStart()
+   M + Vendetta_Holder get_activeVendetta_info()
+   M +  set_activeVendetta_info()
+   M +  get_player_Money()
+   M +  set_player_Money()
+   M +  get_player_bettingLoanMoney()
+   M +  set_player_bettingLoanMoney()
+   M +  get_player_RepCurrentMeetSpot()
+   M +  set_player_RepCurrentMeetSpot()
+   M + MeetSpots_All get_player_currentMeetspot()
+   M +  set_player_currentMeetspot()
+   M +  get_player_RepCrew()
+   M +  set_player_RepCrew()
+   M +  get_player_NightRep()
+   M +  set_player_NightRep()
+   M +  get_player_debt()
+   M +  set_player_debt()
+   M +  get_raceCrewColor()
+   M +  set_raceCrewColor()
+   M + Race_Crews get_player_raceCrew()
+   M +  set_player_raceCrew()
+   M +  get_player_Name()
+   M +  set_player_Name()
+   M +  get_player_raceRecord_streak()
+   M +  set_player_raceRecord_streak()
+   M +  get_player_raceRecordWins()
+   M +  set_player_raceRecordWins()
+   M +  get_player_raceRecordLoses()
+   M +  set_player_raceRecordLoses()
+   M +  get_player_hasLostToSubBossTonight()
+   M +  set_player_hasLostToSubBossTonight()
+   M +  get_player_hasRepayedTheirDebt()
+   M +  set_player_hasRepayedTheirDebt()
+   M + CameraMode get_cacheCameraMode()
+   M +  set_cacheCameraMode()
+   M + List`1 get_racers_wonAgainst()
+   M +  set_racers_wonAgainst()
+   M + List`1 get_allShopCarsSaved()
+   M +  set_allShopCarsSaved()
+   M +  get_player_currentDrivingCarSaveID()
+   M +  set_player_currentDrivingCarSaveID()
+   M + List`1 get_allOwnedCars()
+   M +  set_allOwnedCars()
+   M + List`1 get_owned_homeGarages()
+   M +  set_owned_homeGarages()
+   M +  get_livery_loadedTextureString()
+   M +  set_livery_loadedTextureString()
+   M + List`1 get_allParts_debug()
+   M +  set_allParts_debug()
+   M + List`1 get_localParts_debug()
+   M +  set_localParts_debug()
+   M + List`1 get_localParts_old_debug()
+   M +  set_localParts_old_debug()
+   M + List`1 get_carParts()
+   M +  set_carParts()
+   M + List`1 get_savedPartTypes()
+   M +  set_savedPartTypes()
+   M + List`1 get_storageParts_ext()
+   M +  set_storageParts_ext()
+   M + List`1 get_storageParts_int()
+   M +  set_storageParts_int()
+   M + List`1 get_storageParts_whl()
+   M +  set_storageParts_whl()
+   M + List`1 get_storageParts_eng()
+   M +  set_storageParts_eng()
+   M + List`1 get_storageParts_han()
+   M +  set_storageParts_han()
+   M +  get_sellingPart()
+   M +  set_sellingPart()
+   M +  get_foundPartInStorage()
+   M +  set_foundPartInStorage()
+   M + List`1 get_allOwnedEngines()
+   M +  set_allOwnedEngines()
+   M + List`1 get_ownedParts()
+   M +  set_ownedParts()
+   M + CarLocalCustom get_stringCodes_car()
+   M +  set_stringCodes_car()
+   M +  get_race_wasRestarted()
+   M +  set_race_wasRestarted()
+   M +  get_racefix_nightCount()
+   M +  set_racefix_nightCount()
+   M + character_carPrefab get_raceFix_character()
+   M +  set_raceFix_character()
+   M + meetspot_challenge get_current_challengeSpot()
+   M +  set_current_challengeSpot()
+   M + changeScene get_meetSpot_underAttack()
+   M +  set_meetSpot_underAttack()
+   M + Race_Crews get_attackingCrew()
+   M +  set_attackingCrew()
+   M + character_carPrefab get_targetBoss()
+   M +  set_targetBoss()
+   M + List`1 get_recordChanges()
+   M +  set_recordChanges()
+   M + ChallengeSpot_recordChange get_diag_targetRecordChange()
+   M +  set_diag_targetRecordChange()
+   M +  get_meetspot_attack_debug()
+   M +  set_meetspot_attack_debug()
+   M +  get_player_hasBeenOutside()
+   M +  set_player_hasBeenOutside()
+   M + List`1 get_meetspots_changedOwnership()
+   M +  set_meetspots_changedOwnership()
+   M +  get_meetspotAttacks_doneTonight()
+   M +  set_meetspotAttacks_doneTonight()
+   M +  get_newMeetspotCrew_cheat()
+   M +  set_newMeetspotCrew_cheat()
+   M + container_meetSpots get_meetSpot_listContainer()
+   M +  set_meetSpot_listContainer()
+   M + List`1 get_meetSpots_visited()
+   M +  set_meetSpots_visited()
+   M +  get_nightEnd()
+   M +  set_nightEnd()
+   M +  get_nightEnd_vhsEdgeCase()
+   M +  set_nightEnd_vhsEdgeCase()
+   M +  get_totalNightCount()
+   M +  set_totalNightCount()
+   M +  get_loading_loadingIsFinished()
+   M +  set_loading_loadingIsFinished()
+   M +  get_loading_animationFadeIsFinished()
+   M +  set_loading_animationFadeIsFinished()
+   M +  get_loading_StayInLoadingScreen()
+   M +  set_loading_StayInLoadingScreen()
+   M +  get_loading_wasLoading()
+   M +  set_loading_wasLoading()
+   M +  get_loading_crossFadeTime()
+   M +  set_loading_crossFadeTime()
+   M +  get_loading_crossFadeDirection()
+   M +  set_loading_crossFadeDirection()
+   M +  get_loading_sceneToLoad()
+   M +  set_loading_sceneToLoad()
+   M +  get_meetspot_playerParkingSpot_Index()
+   M +  set_meetspot_playerParkingSpot_Index()
+   M + Quaternion get_loading_playerSpawnRotation()
+   M +  set_loading_playerSpawnRotation()
+   M +  get_loading_indexOfLastMeetSpot()
+   M +  set_loading_indexOfLastMeetSpot()
+   M + HouseSaveID get_loading_currentHomegarage()
+   M +  set_loading_currentHomegarage()
+   M + homegarageSpot get_carStatsEdgeCase_currentHomegarage()
+   M +  set_carStatsEdgeCase_currentHomegarage()
+   M + List`1 get_skyBoxes()
+   M +  set_skyBoxes()
+   M +  get_fog_start()
+   M +  set_fog_start()
+   M +  get_fog_end()
+   M +  set_fog_end()
+   M + Material get_skyboxMaterial()
+   M +  set_skyboxMaterial()
+   M +  get_skybox_exposurePlayerSpeed()
+   M +  set_skybox_exposurePlayerSpeed()
+   M +  get_skyboxLerp()
+   M +  set_skyboxLerp()
+   M +  get_rotationStart()
+   M +  set_rotationStart()
+   M +  get_rotationEnd()
+   M +  set_rotationEnd()
+   M +  get_skybox_exposureModifier()
+   M +  set_skybox_exposureModifier()
+   M + RegionCollider_ID get_currentRegion()
+   M +  set_currentRegion()
+   M +  get_timeSpeedHour()
+   M +  set_timeSpeedHour()
+   M +  get_timeHour()
+   M +  set_timeHour()
+   M +  get_timeHourTarget()
+   M +  set_timeHourTarget()
+   M +  get_timeMinutes()
+   M +  set_timeMinutes()
+   M +  get_timeDayCount()
+   M +  set_timeDayCount()
+   M +  get_timePauseClock()
+   M +  set_timePauseClock()
+   M +  get_timeHourString()
+   M +  set_timeHourString()
+   M +  get_timeMinutesString()
+   M +  set_timeMinutesString()
+   M +  get_time_PMAM()
+   M +  set_time_PMAM()
+   M +  get_timeOfDay()
+   M +  set_timeOfDay()
+   M +  get_daySkyLerp()
+   M +  set_daySkyLerp()
+   M + AnimationCurve get_skyLerpCurve()
+   M +  set_skyLerpCurve()
+   M +  get_skyLerp()
+   M +  set_skyLerp()
+   M +  get_overwriteSky()
+   M +  set_overwriteSky()
+   M + Color get_fog_fullDay_1()
+   M +  set_fog_fullDay_1()
+   M + Color get_fog_fullNight_1()
+   M +  set_fog_fullNight_1()
+   M + Color get_fog_fullDay_2()
+   M +  set_fog_fullDay_2()
+   M + Color get_fog_fullNight_2()
+   M +  set_fog_fullNight_2()
+   M +  get_fog_fullDayAlpha_1()
+   M +  set_fog_fullDayAlpha_1()
+   M +  get_fog_fullNightAlpha_1()
+   M +  set_fog_fullNightAlpha_1()
+   M +  get_fog_fullDayAlpha_2()
+   M +  set_fog_fullDayAlpha_2()
+   M +  get_fog_fullNightAlpha_2()
+   M +  set_fog_fullNightAlpha_2()
+   M + Gradient get_fog_gradient()
+   M +  set_fog_gradient()
+   M +  get_colorKey()
+   M +  set_colorKey()
+   M +  get_alphaKey()
+   M +  set_alphaKey()
+   M + List`1 get_lensFlares()
+   M +  set_lensFlares()
+   M +  get_ratioMulti()
+   M +  set_ratioMulti()
+   M +  get_photomodeIsActive()
+   M +  set_photomodeIsActive()
+   M + photomode_UI get_photomodeUI()
+   M +  set_photomodeUI()
+   M + photomode_UI get_photomode_UI_object()
+   M +  set_photomode_UI_object()
+   M + LayerMask get_nothingPP()
+   M +  set_nothingPP()
+   M + Vector3 get_originalCameraTransform()
+   M +  set_originalCameraTransform()
+   M + Vector3 get_originalCameraRot()
+   M +  set_originalCameraRot()
+   M + List`1 get_traffic_velocity()
+   M +  set_traffic_velocity()
+   M + List`1 get_traffic_AngularVelocity()
+   M +  set_traffic_AngularVelocity()
+   M + Vector3 get_saveVelocity_player()
+   M +  set_saveVelocity_player()
+   M + Vector3 get_saveAngularVelocity_player()
+   M +  set_saveAngularVelocity_player()
+   M + Vector3 get_saveVelocity_camera()
+   M +  set_saveVelocity_camera()
+   M + Vector3 get_saveAngularVelocity_camera()
+   M +  set_saveAngularVelocity_camera()
+   M +  get_targetDistance()
+   M +  set_targetDistance()
+   M +  get_music_currentlyFading()
+   M +  set_music_currentlyFading()
+   M + AudioSource get_musicSource()
+   M +  set_musicSource()
+   M +  get_musicSourceVol_overwrite()
+   M +  set_musicSourceVol_overwrite()
+   M + Music_State get_music_State()
+   M +  set_music_State()
+   M + Music_State get_music_StateCACHE()
+   M +  set_music_StateCACHE()
+   M +  get_music_timeCache()
+   M +  set_music_timeCache()
+   M +  get_music_nextState()
+   M +  set_music_nextState()
+   M +  get_music_isSongPlaying()
+   M +  set_music_isSongPlaying()
+   M +  get_music_songTime()
+   M +  set_music_songTime()
+   M +  get_music_songTimeCache()
+   M +  set_music_songTimeCache()
+   M +  get_music_mixerVol()
+   M +  set_music_mixerVol()
+   M +  get_music_currentTypeListLength()
+   M +  set_music_currentTypeListLength()
+   M +  get_phoneIsActive()
+   M +  set_phoneIsActive()
+   M + AudioClip get_phoneMenu_onClip()
+   M +  set_phoneMenu_onClip()
+   M + AudioClip get_phoneMenu_offClip()
+   M +  set_phoneMenu_offClip()
+   M + AudioClip get_phoneMenu_input()
+   M +  set_phoneMenu_input()
+   M + AudioSource get_menu_audioSource()
+   M +  set_menu_audioSource()
+   M + AudioMixerGroup get_menu_mixer()
+   M +  set_menu_mixer()
+   M +  get_phoneMenu_playOff()
+   M +  set_phoneMenu_playOff()
+   M + SoundtrackSong get_nowPlaying()
+   M +  set_nowPlaying()
+   M + SoundtrackSong get_nowPlayingUnload()
+   M +  set_nowPlayingUnload()
+   M + SoundtrackSong get_lastSong()
+   M +  set_lastSong()
+   M +  get_music_currentSongIndex()
+   M +  set_music_currentSongIndex()
+   M + UI_Cam get_UI_camPrefab()
+   M +  set_UI_camPrefab()
+   M + UI_Cam get_UI_cam()
+   M +  set_UI_cam()
+   M + RCC_DashboardInputs get_UI_Data()
+   M +  set_UI_Data()
+   M +  get_genericVol_Target()
+   M +  set_genericVol_Target()
+   M +  get_genericVol_Original()
+   M +  set_genericVol_Original()
+   M +  get_car_genericVol_Target()
+   M +  set_car_genericVol_Target()
+   M +  get_car_genericVol_Original()
+   M +  set_car_genericVol_Original()
+   M +  get_car_engineVol_Target()
+   M +  set_car_engineVol_Target()
+   M +  get_car_engineVol_Original()
+   M +  set_car_engineVol_Original()
+   M +  get_mixersVol_Fade()
+   M +  set_mixersVol_Fade()
+   M +  get_mixersCinematicVol_Fade()
+   M +  set_mixersCinematicVol_Fade()
+   M +  get_mixersCarVol_Fade()
+   M +  set_mixersCarVol_Fade()
+   M +  get_mixersOverwrite()
+   M +  set_mixersOverwrite()
+   M +  get_musicVol_Target()
+   M +  set_musicVol_Target()
+   M +  get_musicVol_Original()
+   M +  set_musicVol_Original()
+   M +  get_musicVol_Fade()
+   M +  set_musicVol_Fade()
+   M + AudioSource get_ambient_SoundSource()
+   M +  set_ambient_SoundSource()
+   M +  get_ambient_SoundVolume()
+   M +  set_ambient_SoundVolume()
+   M + ReflectionProbe get_reflectionProbe_sky()
+   M +  set_reflectionProbe_sky()
+   M +  get_renderIDSky()
+   M +  set_renderIDSky()
+   M + Texture get_reflection_sky()
+   M +  set_reflection_sky()
+   M +  get_updateSkyProbe()
+   M +  set_updateSkyProbe()
+   M + List`1 get_skyReflectionMats()
+   M +  set_skyReflectionMats()
+   M +  get_failedToPassRestrictions()
+   M +  set_failedToPassRestrictions()
+   M + RCC_CarControllerV3 get_playerCar()
+   M +  set_playerCar()
+   M +  get_playerCache_carID()
+   M +  set_playerCache_carID()
+   M +  get_playerCache_fuel()
+   M +  set_playerCache_fuel()
+   M + Car_FuelType get_playerCache_fuelType()
+   M +  set_playerCache_fuelType()
+   M +  get_playerCache_oilTemp()
+   M +  set_playerCache_oilTemp()
+   M +  get_playerCache_waterTemp()
+   M +  set_playerCache_waterTemp()
+   M +  get_playerCache_engineHealth()
+   M +  set_playerCache_engineHealth()
+   M +  get_playerCache_odometerTarget()
+   M +  set_playerCache_odometerTarget()
+   M +  get_playerCache_odometerAtLastOilChange()
+   M +  set_playerCache_odometerAtLastOilChange()
+   M +  get_playerCache_brakeTemp()
+   M +  set_playerCache_brakeTemp()
+   M +  get_playerCache_nosTank()
+   M +  set_playerCache_nosTank()
+   M +  get_playerCache_dirtStartMileage()
+   M +  set_playerCache_dirtStartMileage()
+   M +  get_fuelFreeze()
+   M +  set_fuelFreeze()
+   M +  get_drivingScene_returningToGame()
+   M +  set_drivingScene_returningToGame()
+   M + drivingScene get_floatingPoint_drivingScene()
+   M +  set_floatingPoint_drivingScene()
+   M +  get_findObjects()
+   M +  set_findObjects()
+   M +  get_floatingPointCorrection()
+   M +  set_floatingPointCorrection()
+   M +  get_floatingPointCorrection_trails()
+   M +  set_floatingPointCorrection_trails()
+   M +  get_floatingPoint_correctionThreshold()
+   M +  set_floatingPoint_correctionThreshold()
+   M +  get_floatingPoint_debugCarDistance()
+   M +  set_floatingPoint_debugCarDistance()
+   M + Vector3 get_floatingPoint_navMeshOffset()
+   M +  set_floatingPoint_navMeshOffset()
+   M +  get_debugCall()
+   M +  set_debugCall()
+   M + GameObject get_fps()
+   M +  set_fps()
+   M + List`1 get_instancedMaterialsToDestroy()
+   M +  set_instancedMaterialsToDestroy()
+   M +  get_screenResolutions()
+   M +  set_screenResolutions()
+   M +  get_noPlayerData()
+   M +  set_noPlayerData()
+   M +  get_player_hasCompletedIntro()
+   M +  set_player_hasCompletedIntro()
+   M + List`1 get_filteredResolutions()
+   M +  set_filteredResolutions()
+   M +  get_screenResolutionsCount()
+   M +  set_screenResolutionsCount()
+   M + ES3Settings get_es3_settings()
+   M +  set_es3_settings()
+   M +  get_simulateSharingViolation()
+   M +  set_simulateSharingViolation()
+   M +  get_haveBackedupSave()
+   M +  set_haveBackedupSave()
+   M +  get_saveCorrupted()
+   M +  set_saveCorrupted()
+   M +  get__player_outOfFuel()
+   M +  set__player_outOfFuel()
+   M +  get_no_pauseGame()
+   M +  set_no_pauseGame()
+   M + Camera get_lensflareCamera()
+   M +  set_lensflareCamera()
+   M + AudioMixerGroup get_master_Mixer()
+   M +  set_master_Mixer()
+   M +  get_unlockCursor()
+   M +  set_unlockCursor()
+   M +  get_DoNstart_noPauseEdgeCase()
+   M +  set_DoNstart_noPauseEdgeCase()
+   M + AsyncOperationHandle`1 get_loadHandle_music()
+   M +  set_loadHandle_music()
+   M + SongTrack_ID get_lastLoadedSong()
+   M +  set_lastLoadedSong()
+   M +  get_playingNewSong()
+   M +  set_playingNewSong()
+   M +  get_music_speedVol()
+   M +  set_music_speedVol()
+   M +  get_speedFade_music_speedVol()
+   M +  set_speedFade_music_speedVol()
+   M +  get_music_timeLerpSpeed()
+   M +  set_music_timeLerpSpeed()
+   M +  get_music_timeLerpSpeedMax()
+   M +  set_music_timeLerpSpeedMax()
+   M +  get_music_totalLerp()
+   M +  set_music_totalLerp()
+   M +  get_music_speedLerp()
+   M +  set_music_speedLerp()
+   M +  get_music_timeLerp()
+   M +  set_music_timeLerp()
+   M +  get_speedFade_speedLerp()
+   M +  set_speedFade_speedLerp()
+   M + AnimationCurve get_musicVol_speedCurve()
+   M +  set_musicVol_speedCurve()
+   M +  get_musicSpeedFade_maxSpeed()
+   M +  set_musicSpeedFade_maxSpeed()
+   M +  get_musicSpeedFade_minSpeed()
+   M +  set_musicSpeedFade_minSpeed()
+   M +  get_actual_musicMaxSpeed()
+   M +  set_actual_musicMaxSpeed()
+   M +  get_speedFade_maxSpeed()
+   M +  set_speedFade_maxSpeed()
+   M +  get_actual_speedFadeMaxSpeed()
+   M +  set_actual_speedFadeMaxSpeed()
+   M + AnimationCurve get_musicSpeedFade_lowPassCurve()
+   M +  set_musicSpeedFade_lowPassCurve()
+   M +  get_musicSpeedFade_highPassMax()
+   M +  set_musicSpeedFade_highPassMax()
+   M +  get_enginefadeOut()
+   M +  set_enginefadeOut()
+   M +  get_sounds_engineFadeOutMin()
+   M +  set_sounds_engineFadeOutMin()
+   M + AnimationCurve get_sounds_engineFadeOutAudioCurve()
+   M +  set_sounds_engineFadeOutAudioCurve()
+   M +  get_speedFX_highestSpeedLerp()
+   M +  set_speedFX_highestSpeedLerp()
+   M + AudioSource get_windSound()
+   M +  set_windSound()
+   M +  get_windSB_volumeMod()
+   M +  set_windSB_volumeMod()
+   M +  get_target_windSB()
+   M +  set_target_windSB()
+   M +  get_target_windSB_Left()
+   M +  set_target_windSB_Left()
+   M +  get_target_windSB_Right()
+   M +  set_target_windSB_Right()
+   M +  get_windSB_maxDistance()
+   M +  set_windSB_maxDistance()
+   M +  get_windSB_minDistance()
+   M +  set_windSB_minDistance()
+   M +  get_windSB_rayDistance()
+   M +  set_windSB_rayDistance()
+   M +  get_gameIsPaused()
+   M +  set_gameIsPaused()
+   M + pauseMenu get_pausePrefab()
+   M +  set_pausePrefab()
+   M + pauseMenu get_spawnedUI()
+   M +  set_spawnedUI()
+   M + Vector3 get_pauseMenu_startPosition()
+   M +  set_pauseMenu_startPosition()
+   M + Quaternion get_pauseMenu_startRotation()
+   M +  set_pauseMenu_startRotation()
+   M +  get_freeze_playerSpeed()
+   M +  set_freeze_playerSpeed()
+   M +  get_fastTravel_coolDown()
+   M +  set_fastTravel_coolDown()
+   M +  get_nightEnd_totalProfit()
+   M +  set_nightEnd_totalProfit()
+   M +  get_nightEnd_totalRep()
+   M +  set_nightEnd_totalRep()
+   M +  get_nightEnd_totalWins()
+   M +  set_nightEnd_totalWins()
+   M +  get_nightEnd_totalLosses()
+   M +  set_nightEnd_totalLosses()
+   M +  get_symptomsNightEnd_stopHolding()
+   M +  set_symptomsNightEnd_stopHolding()
+   M +  get_ambientVolCache()
+   M +  set_ambientVolCache()
+   M + homegarageSpot get_currenthomegarage()
+   M +  set_currenthomegarage()
+   M + meetSpot get_currentmeetspot()
+   M +  set_currentmeetspot()
+   M + changeScene get_garageCache()
+   M +  set_garageCache()
+   M + AnimationCurve get_raceReward_strengthCurve()
+   M +  set_raceReward_strengthCurve()
+   M +  get_debug_timeOfDay()
+   M +  set_debug_timeOfDay()
+   M +  get_resetTOD()
+   M +  set_resetTOD()
+   M +  get_loadingScene_loaded()
+   M +  set_loadingScene_loaded()
+   M +  get_reloadingCurrentScene()
+   M +  set_reloadingCurrentScene()
+   M +  get_currentlyLoaded_scene()
+   M +  set_currentlyLoaded_scene()
+   M +  get_playingSound()
+   M +  set_playingSound()
+   M +  get_vhsAnimPlaying()
+   M +  set_vhsAnimPlaying()
+   M +  get_vhsBlip_timer()
+   M +  set_vhsBlip_timer()
+   M + postVHSPro get_vhsBlip_vhs()
+   M +  set_vhsBlip_vhs()
+   M + vhs_blipType get_vhsBlip_vhsType()
+   M +  set_vhsBlip_vhsType()
+   M +  get_vhsBlip_vhsEnabled()
+   M +  set_vhsBlip_vhsEnabled()
+   M +  get_bloomBlipPlaying()
+   M +  set_bloomBlipPlaying()
+   M + AnimationCurve get_bloomBlipAnimCurve()
+   M +  set_bloomBlipAnimCurve()
+
+== Assembly-CSharp.dll :: class meetSpot : UnityEngine.MonoBehaviour
+   F -  NativeFieldInfoPtr_playerId
+   F -  NativeFieldInfoPtr_player
+   F -  NativeFieldInfoPtr_GodConstantInstance
+   F -  NativeFieldInfoPtr_RCCSettingsInstance
+   F -  NativeFieldInfoPtr_race_general
+   F -  NativeFieldInfoPtr_race_subboss
+   F -  NativeFieldInfoPtr_race_boss
+   F -  NativeFieldInfoPtr_sceneToLoad
+   F -  NativeFieldInfoPtr_meetSpotNameENG
+   F -  NativeFieldInfoPtr_meetSpotNameJAP
+   F -  NativeFieldInfoPtr_meetSpot_Name
+   F -  NativeFieldInfoPtr_meetSpot_ownership
+   F -  NativeFieldInfoPtr_meetSpot_typicalOwnership
+   F -  NativeFieldInfoPtr_meetSpot_ID
+   F -  NativeFieldInfoPtr_mainCam
+   F -  NativeFieldInfoPtr_subCams
+   F -  NativeFieldInfoPtr_letterboxingCam
+   F -  NativeFieldInfoPtr_letterboxing
+   F -  NativeFieldInfoPtr_mainCamVHS
+   F -  NativeFieldInfoPtr_meetSpot_Meshes
+   F -  NativeFieldInfoPtr_meetSpot_PlayerPrefab
+   F -  NativeFieldInfoPtr_meetSpot_Player
+   F -  NativeFieldInfoPtr_meetSpot_PlayerScript
+   F -  NativeFieldInfoPtr_startPoint
+   F -  NativeFieldInfoPtr_meetSpot_truckAmountLimit
+   F -  NativeFieldInfoPtr_meetSpot_carAmountLimit
+   F -  NativeFieldInfoPtr_meetSpot_racerAmountLimit
+   F -  NativeFieldInfoPtr_repRange
+   F -  NativeFieldInfoPtr_aiSpawnCount
+   F -  NativeFieldInfoPtr_bossRepCount
+   F -  NativeFieldInfoPtr_character_racerPrefabs
+   F -  NativeFieldInfoPtr_introCinematic
+   F -  NativeFieldInfoPtr_cinematic_introPlayerStart
+   F -  NativeFieldInfoPtr_cinematic_introPlayerStageTarget
+   F -  NativeFieldInfoPtr_cinematic_textSpeed
+   F -  NativeFieldInfoPtr_cinematic_text_0Curve
+   F -  NativeFieldInfoPtr_cinematic_text_1Curve
+   F -  NativeFieldInfoPtr_player_parkingSpot
+   F -  NativeFieldInfoPtr_traffic_carPrefabs
+   F -  NativeFieldInfoPtr_traffic_truckPrefabs
+   F -  NativeFieldInfoPtr_meetSpot_trafficSpawnSpots
+   F -  NativeFieldInfoPtr_meetSpot_ParkingSpaces
+   F -  NativeFieldInfoPtr_meetSpot_ParkingSpacesOG
+   F -  NativeFieldInfoPtr_meetSpot_characterSpots
+   F -  NativeFieldInfoPtr_meetSpot_characters
+   F -  NativeFieldInfoPtr_character_container
+   F -  NativeFieldInfoPtr_parking_carProps
+   F -  NativeFieldInfoPtr_parking_carPropsReflect
+   F -  NativeFieldInfoPtr_parking_racers
+   F -  NativeFieldInfoPtr_parking_playerCar
+   F -  NativeFieldInfoPtr_parking_playerParkingSpot
+   F -  NativeFieldInfoPtr_update_reflectionProbes
+   F -  NativeFieldInfoPtr_update_skyLerpCache
+   F -  NativeFieldInfoPtr_aiRacer_info_prefab
+   F -  NativeFieldInfoPtr_aiRacer_info
+   F -  NativeFieldInfoPtr_aiRacer_infoScript
+   F -  NativeFieldInfoPtr_aiRacer_currentTarget
+   F -  NativeFieldInfoPtr_aiRacer_canvasAlpha
+   F -  NativeFieldInfoPtr_aiRacerUI_leaveCheck
+   F -  NativeFieldInfoPtr_meetSpot_racerParkingSpaces
+   F -  NativeFieldInfoPtr_meetSpot_carParkingSpaces
+   F -  NativeFieldInfoPtr_meetSpot_truckParkingSpaces
+   F -  NativeFieldInfoPtr_racer_possiblePrefabPool
+   F -  NativeFieldInfoPtr_player_bossLevel
+   F -  NativeFieldInfoPtr_bossLayout
+   F -  NativeFieldInfoPtr_aiRacer_currentBoss
+   F -  NativeFieldInfoPtr_intro3DUI_array
+   F -  NativeFieldInfoPtr_intro3DUI_vendingMachineText
+   F -  NativeFieldInfoPtr_intro3DUI_summaryText
+   F -  NativeFieldInfoPtr_lifetime_cash
+   F -  NativeFieldInfoPtr_lifetime_recordWin
+   F -  NativeFieldInfoPtr_lifetime_recordLoss
+   F -  NativeFieldInfoPtr_bloom
+   F -  NativeFieldInfoPtr_depthOfField
+   F -  NativeFieldInfoPtr_AO
+   F -  NativeFieldInfoPtr_volume
+   F -  NativeFieldInfoPtr_volume_DOF_Blur
+   F -  NativeFieldInfoPtr_meetSpot_enterSound
+   F -  NativeFieldInfoPtr_cinematicWoosh_sound
+   F -  NativeFieldInfoPtr_meetSpot_ambientSound
+   F -  NativeFieldInfoPtr_meetSpot_reverbZone
+   F -  NativeFieldInfoPtr_all_scenezones
+   F -  NativeFieldInfoPtr_local_REP
+   F -  NativeFieldInfoPtr_player_challengeNoPauseEdgeCase
+   F -  NativeFieldInfoPtr_phoneCache
+   F -  NativeFieldInfoPtr_meetspot_Attack_subboss
+   F -  NativeFieldInfoPtr_meetspotAttack_playerSpawn
+   F -  NativeFieldInfoPtr_introAnimInProgress
+   F -  NativeFieldInfoPtr_finishedStart
+   F -  NativeFieldInfoPtr_rep_gapForEachParkingSpace
+   F -  NativeFieldInfoPtr_lastParkingSpace
+   F -  NativeFieldInfoPtr_waitFor_spawnAIRacer
+   F -  NativeFieldInfoPtr_playerPower_lessThanAIMinPower
+   F -  NativeFieldInfoPtr_ai_powerFormula
+   F -  NativeFieldInfoPtr_target_HPestimate
+   F -  NativeFieldInfoPtr_meetspotLeave
+   F -  NativeFieldInfoPtr_constantLightIntense
+   F -  NativeFieldInfoPtr_closestLightCache
+   F -  NativeFieldInfoPtr_closestLight_distance
+   F -  NativeFieldInfoPtr_lightParent
+   F -  NativeFieldInfoPtr_meetSpotlights
+   F -  NativeFieldInfoPtr_buildingFlares
+   F -  NativeMethodInfoPtr_get_GodConstant_Private_get_GodConstant_0
+   F -  NativeMethodInfoPtr_get_RCCSettings_Private_get_RCC_Settings_0
+   F -  NativeMethodInfoPtr_Awake_Private_Void_0
+   F -  NativeMethodInfoPtr_Update_Private_Void_0
+   F -  NativeMethodInfoPtr_meetSpot_Core_Private_Void_0
+   F -  NativeMethodInfoPtr_startProcess_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_getRacer_parkingInt_Private_Int32_Single_0
+   F -  NativeMethodInfoPtr_waitForFreezeCars_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_refresh_probes_Private_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_spawnAIRacer_Private_IEnumerator_character_carPrefab_Int32_Int32_0
+   F -  NativeMethodInfoPtr_getAIPower_estimate_Private_Int32_car_AIRacer_Single_Single_0
+   F -  NativeMethodInfoPtr_ShuffleArray_Private_Void_Il2CppArrayBase_1_T_0
+   F -  NativeMethodInfoPtr_meetSpot_leave_Public_Void_0
+   F -  NativeMethodInfoPtr_start_characterAnims_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_playerLighting_Private_Void_0
+   F -  NativeMethodInfoPtr_lensFlares_buildings_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   P  playerId getset
+   P Player player getset
+   P GodConstant GodConstantInstance getset
+   P RCC_Settings RCCSettingsInstance getset
+   P List`1 race_general getset
+   P List`1 race_subboss getset
+   P List`1 race_boss getset
+   P  sceneToLoad getset
+   P  meetSpotNameENG getset
+   P  meetSpotNameJAP getset
+   P  meetSpot_Name getset
+   P Race_Crews meetSpot_ownership getset
+   P List`1 meetSpot_typicalOwnership getset
+   P MeetSpots_All meetSpot_ID getset
+   P Camera mainCam getset
+   P  subCams getset
+   P GameObject letterboxingCam getset
+   P GameObject letterboxing getset
+   P postVHSPro mainCamVHS getset
+   P GameObject meetSpot_Meshes getset
+   P FPEFirstPersonController meetSpot_PlayerPrefab getset
+   P FPEFirstPersonController meetSpot_Player getset
+   P meetSpot_Player meetSpot_PlayerScript getset
+   P Transform startPoint getset
+   P  meetSpot_truckAmountLimit getset
+   P  meetSpot_carAmountLimit getset
+   P  meetSpot_racerAmountLimit getset
+   P Vector2 repRange getset
+   P  aiSpawnCount getset
+   P  bossRepCount getset
+   P container_characterCarPrefabs character_racerPrefabs getset
+   P cinematic_Generic introCinematic getset
+   P Transform cinematic_introPlayerStart getset
+   P collider_Generic cinematic_introPlayerStageTarget getset
+   P  cinematic_textSpeed getset
+   P AnimationCurve cinematic_text_0Curve getset
+   P AnimationCurve cinematic_text_1Curve getset
+   P Transform player_parkingSpot getset
+   P List`1 traffic_carPrefabs getset
+   P List`1 traffic_truckPrefabs getset
+   P  meetSpot_trafficSpawnSpots getset
+   P List`1 meetSpot_ParkingSpaces getset
+   P List`1 meetSpot_ParkingSpacesOG getset
+   P  meetSpot_characterSpots getset
+   P List`1 meetSpot_characters getset
+   P container_characterModels character_container getset
+   P List`1 parking_carProps getset
+   P List`1 parking_carPropsReflect getset
+   P List`1 parking_racers getset
+   P CarLocalCustom parking_playerCar getset
+   P  parking_playerParkingSpot getset
+   P  update_reflectionProbes getset
+   P  update_skyLerpCache getset
+   P RectTransform aiRacer_info_prefab getset
+   P RectTransform aiRacer_info getset
+   P meetSpot_3DUI aiRacer_infoScript getset
+   P car_AIRacer aiRacer_currentTarget getset
+   P  aiRacer_canvasAlpha getset
+   P  aiRacerUI_leaveCheck getset
+   P List`1 meetSpot_racerParkingSpaces getset
+   P List`1 meetSpot_carParkingSpaces getset
+   P List`1 meetSpot_truckParkingSpaces getset
+   P List`1 racer_possiblePrefabPool getset
+   P Player_BossLevel player_bossLevel getset
+   P BossLayout bossLayout getset
+   P car_AIRacer aiRacer_currentBoss getset
+   P  intro3DUI_array getset
+   P Text intro3DUI_vendingMachineText getset
+   P  intro3DUI_summaryText getset
+   P  lifetime_cash getset
+   P  lifetime_recordWin getset
+   P  lifetime_recordLoss getset
+   P Bloom bloom getset
+   P DepthOfField depthOfField getset
+   P AmbientOcclusion AO getset
+   P PostProcessVolume volume getset
+   P PostProcessVolume volume_DOF_Blur getset
+   P AudioClip meetSpot_enterSound getset
+   P AudioClip cinematicWoosh_sound getset
+   P AudioClip meetSpot_ambientSound getset
+   P AudioReverbZone meetSpot_reverbZone getset
+   P  all_scenezones getset
+   P  local_REP getset
+   P  player_challengeNoPauseEdgeCase getset
+   P  phoneCache getset
+   P car_AIRacer meetspot_Attack_subboss getset
+   P Transform meetspotAttack_playerSpawn getset
+   P  introAnimInProgress getset
+   P  finishedStart getset
+   P  rep_gapForEachParkingSpace getset
+   P  lastParkingSpace getset
+   P  waitFor_spawnAIRacer getset
+   P  playerPower_lessThanAIMinPower getset
+   P  ai_powerFormula getset
+   P  target_HPestimate getset
+   P  meetspotLeave getset
+   P  constantLightIntense getset
+   P streetLight closestLightCache getset
+   P  closestLight_distance getset
+   P Transform lightParent getset
+   P  meetSpotlights getset
+   P  buildingFlares getset
+   P GodConstant GodConstant get
+   P RCC_Settings RCCSettings get
+   M + GodConstant get_GodConstant()
+   M + RCC_Settings get_RCCSettings()
+   M +  Awake()
+   M +  Update()
+   M +  meetSpot_Core()
+   M + IEnumerator startProcess()
+   M +  getRacer_parkingInt()
+   M + IEnumerator waitForFreezeCars()
+   M +  refresh_probes()
+   M +  spawnAIRacer()
+   M +  getAIPower_estimate()
+   M +  ShuffleArray()
+   M +  meetSpot_leave()
+   M + IEnumerator start_characterAnims()
+   M +  playerLighting()
+   M + IEnumerator lensFlares_buildings()
+   M +  get_playerId()
+   M +  set_playerId()
+   M + Player get_player()
+   M +  set_player()
+   M + GodConstant get_GodConstantInstance()
+   M +  set_GodConstantInstance()
+   M + RCC_Settings get_RCCSettingsInstance()
+   M +  set_RCCSettingsInstance()
+   M + List`1 get_race_general()
+   M +  set_race_general()
+   M + List`1 get_race_subboss()
+   M +  set_race_subboss()
+   M + List`1 get_race_boss()
+   M +  set_race_boss()
+   M +  get_sceneToLoad()
+   M +  set_sceneToLoad()
+   M +  get_meetSpotNameENG()
+   M +  set_meetSpotNameENG()
+   M +  get_meetSpotNameJAP()
+   M +  set_meetSpotNameJAP()
+   M +  get_meetSpot_Name()
+   M +  set_meetSpot_Name()
+   M + Race_Crews get_meetSpot_ownership()
+   M +  set_meetSpot_ownership()
+   M + List`1 get_meetSpot_typicalOwnership()
+   M +  set_meetSpot_typicalOwnership()
+   M + MeetSpots_All get_meetSpot_ID()
+   M +  set_meetSpot_ID()
+   M + Camera get_mainCam()
+   M +  set_mainCam()
+   M +  get_subCams()
+   M +  set_subCams()
+   M + GameObject get_letterboxingCam()
+   M +  set_letterboxingCam()
+   M + GameObject get_letterboxing()
+   M +  set_letterboxing()
+   M + postVHSPro get_mainCamVHS()
+   M +  set_mainCamVHS()
+   M + GameObject get_meetSpot_Meshes()
+   M +  set_meetSpot_Meshes()
+   M + FPEFirstPersonController get_meetSpot_PlayerPrefab()
+   M +  set_meetSpot_PlayerPrefab()
+   M + FPEFirstPersonController get_meetSpot_Player()
+   M +  set_meetSpot_Player()
+   M + meetSpot_Player get_meetSpot_PlayerScript()
+   M +  set_meetSpot_PlayerScript()
+   M + Transform get_startPoint()
+   M +  set_startPoint()
+   M +  get_meetSpot_truckAmountLimit()
+   M +  set_meetSpot_truckAmountLimit()
+   M +  get_meetSpot_carAmountLimit()
+   M +  set_meetSpot_carAmountLimit()
+   M +  get_meetSpot_racerAmountLimit()
+   M +  set_meetSpot_racerAmountLimit()
+   M + Vector2 get_repRange()
+   M +  set_repRange()
+   M +  get_aiSpawnCount()
+   M +  set_aiSpawnCount()
+   M +  get_bossRepCount()
+   M +  set_bossRepCount()
+   M + container_characterCarPrefabs get_character_racerPrefabs()
+   M +  set_character_racerPrefabs()
+   M + cinematic_Generic get_introCinematic()
+   M +  set_introCinematic()
+   M + Transform get_cinematic_introPlayerStart()
+   M +  set_cinematic_introPlayerStart()
+   M + collider_Generic get_cinematic_introPlayerStageTarget()
+   M +  set_cinematic_introPlayerStageTarget()
+   M +  get_cinematic_textSpeed()
+   M +  set_cinematic_textSpeed()
+   M + AnimationCurve get_cinematic_text_0Curve()
+   M +  set_cinematic_text_0Curve()
+   M + AnimationCurve get_cinematic_text_1Curve()
+   M +  set_cinematic_text_1Curve()
+   M + Transform get_player_parkingSpot()
+   M +  set_player_parkingSpot()
+   M + List`1 get_traffic_carPrefabs()
+   M +  set_traffic_carPrefabs()
+   M + List`1 get_traffic_truckPrefabs()
+   M +  set_traffic_truckPrefabs()
+   M +  get_meetSpot_trafficSpawnSpots()
+   M +  set_meetSpot_trafficSpawnSpots()
+   M + List`1 get_meetSpot_ParkingSpaces()
+   M +  set_meetSpot_ParkingSpaces()
+   M + List`1 get_meetSpot_ParkingSpacesOG()
+   M +  set_meetSpot_ParkingSpacesOG()
+   M +  get_meetSpot_characterSpots()
+   M +  set_meetSpot_characterSpots()
+   M + List`1 get_meetSpot_characters()
+   M +  set_meetSpot_characters()
+   M + container_characterModels get_character_container()
+   M +  set_character_container()
+   M + List`1 get_parking_carProps()
+   M +  set_parking_carProps()
+   M + List`1 get_parking_carPropsReflect()
+   M +  set_parking_carPropsReflect()
+   M + List`1 get_parking_racers()
+   M +  set_parking_racers()
+   M + CarLocalCustom get_parking_playerCar()
+   M +  set_parking_playerCar()
+   M +  get_parking_playerParkingSpot()
+   M +  set_parking_playerParkingSpot()
+   M +  get_update_reflectionProbes()
+   M +  set_update_reflectionProbes()
+   M +  get_update_skyLerpCache()
+   M +  set_update_skyLerpCache()
+   M + RectTransform get_aiRacer_info_prefab()
+   M +  set_aiRacer_info_prefab()
+   M + RectTransform get_aiRacer_info()
+   M +  set_aiRacer_info()
+   M + meetSpot_3DUI get_aiRacer_infoScript()
+   M +  set_aiRacer_infoScript()
+   M + car_AIRacer get_aiRacer_currentTarget()
+   M +  set_aiRacer_currentTarget()
+   M +  get_aiRacer_canvasAlpha()
+   M +  set_aiRacer_canvasAlpha()
+   M +  get_aiRacerUI_leaveCheck()
+   M +  set_aiRacerUI_leaveCheck()
+   M + List`1 get_meetSpot_racerParkingSpaces()
+   M +  set_meetSpot_racerParkingSpaces()
+   M + List`1 get_meetSpot_carParkingSpaces()
+   M +  set_meetSpot_carParkingSpaces()
+   M + List`1 get_meetSpot_truckParkingSpaces()
+   M +  set_meetSpot_truckParkingSpaces()
+   M + List`1 get_racer_possiblePrefabPool()
+   M +  set_racer_possiblePrefabPool()
+   M + Player_BossLevel get_player_bossLevel()
+   M +  set_player_bossLevel()
+   M + BossLayout get_bossLayout()
+   M +  set_bossLayout()
+   M + car_AIRacer get_aiRacer_currentBoss()
+   M +  set_aiRacer_currentBoss()
+   M +  get_intro3DUI_array()
+   M +  set_intro3DUI_array()
+   M + Text get_intro3DUI_vendingMachineText()
+   M +  set_intro3DUI_vendingMachineText()
+   M +  get_intro3DUI_summaryText()
+   M +  set_intro3DUI_summaryText()
+   M +  get_lifetime_cash()
+   M +  set_lifetime_cash()
+   M +  get_lifetime_recordWin()
+   M +  set_lifetime_recordWin()
+   M +  get_lifetime_recordLoss()
+   M +  set_lifetime_recordLoss()
+   M + Bloom get_bloom()
+   M +  set_bloom()
+   M + DepthOfField get_depthOfField()
+   M +  set_depthOfField()
+   M + AmbientOcclusion get_AO()
+   M +  set_AO()
+   M + PostProcessVolume get_volume()
+   M +  set_volume()
+   M + PostProcessVolume get_volume_DOF_Blur()
+   M +  set_volume_DOF_Blur()
+   M + AudioClip get_meetSpot_enterSound()
+   M +  set_meetSpot_enterSound()
+   M + AudioClip get_cinematicWoosh_sound()
+   M +  set_cinematicWoosh_sound()
+   M + AudioClip get_meetSpot_ambientSound()
+   M +  set_meetSpot_ambientSound()
+   M + AudioReverbZone get_meetSpot_reverbZone()
+   M +  set_meetSpot_reverbZone()
+   M +  get_all_scenezones()
+   M +  set_all_scenezones()
+   M +  get_local_REP()
+   M +  set_local_REP()
+   M +  get_player_challengeNoPauseEdgeCase()
+   M +  set_player_challengeNoPauseEdgeCase()
+   M +  get_phoneCache()
+   M +  set_phoneCache()
+   M + car_AIRacer get_meetspot_Attack_subboss()
+   M +  set_meetspot_Attack_subboss()
+   M + Transform get_meetspotAttack_playerSpawn()
+   M +  set_meetspotAttack_playerSpawn()
+   M +  get_introAnimInProgress()
+   M +  set_introAnimInProgress()
+   M +  get_finishedStart()
+   M +  set_finishedStart()
+   M +  get_rep_gapForEachParkingSpace()
+   M +  set_rep_gapForEachParkingSpace()
+   M +  get_lastParkingSpace()
+   M +  set_lastParkingSpace()
+   M +  get_waitFor_spawnAIRacer()
+   M +  set_waitFor_spawnAIRacer()
+   M +  get_playerPower_lessThanAIMinPower()
+   M +  set_playerPower_lessThanAIMinPower()
+   M +  get_ai_powerFormula()
+   M +  set_ai_powerFormula()
+   M +  get_target_HPestimate()
+   M +  set_target_HPestimate()
+   M +  get_meetspotLeave()
+   M +  set_meetspotLeave()
+   M +  get_constantLightIntense()
+   M +  set_constantLightIntense()
+   M + streetLight get_closestLightCache()
+   M +  set_closestLightCache()
+   M +  get_closestLight_distance()
+   M +  set_closestLight_distance()
+   M + Transform get_lightParent()
+   M +  set_lightParent()
+   M +  get_meetSpotlights()
+   M +  set_meetSpotlights()
+   M +  get_buildingFlares()
+   M +  set_buildingFlares()
+
+== Assembly-CSharp.dll :: class meetSpot+__c : Il2CppSystem.Object
+   F -  NativeFieldInfoPtr___9
+   F -  NativeFieldInfoPtr___9__97_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   F -  NativeMethodInfoPtr__startProcess_b__97_0_Internal_Single_character_carPrefab_0
+   P __c __9 getset
+   P  __9__97_0 getset
+   M +  _startProcess_b__97_0()
+   M +s __c get___9()
+   M +s  set___9()
+   M +s  get___9__97_0()
+   M +s  set___9__97_0()
+
+== Assembly-CSharp.dll :: class RCC_DashboardInputs : UnityEngine.MonoBehaviour
+   F -  NativeFieldInfoPtr_RCCSettingsInstance
+   F -  NativeFieldInfoPtr_GodConstantInstance
+   F -  NativeFieldInfoPtr_uigauges
+   F -  NativeFieldInfoPtr_uimobilePhone
+   F -  NativeFieldInfoPtr_uiLight
+   F -  NativeFieldInfoPtr_uiLoadingScreen
+   F -  NativeFieldInfoPtr_uiphoneCall
+   F -  NativeFieldInfoPtr_uiButtonSounds
+   F -  NativeFieldInfoPtr_uiRace
+   F -  NativeFieldInfoPtr_ui_generic
+   F -  NativeFieldInfoPtr_ui_NOS
+   F -  NativeFieldInfoPtr_ui_NOSMask
+   F -  NativeFieldInfoPtr_ui_handbrake
+   F -  NativeFieldInfoPtr_fadeNosUI
+   F -  NativeFieldInfoPtr_NOSwait_forAnim
+   F -  NativeFieldInfoPtr_UI_MobilePhone
+   F -  NativeFieldInfoPtr_UI_Movement
+   F -  NativeFieldInfoPtr_UI_regionChange1
+   F -  NativeFieldInfoPtr_UI_regionChange1_ENG
+   F -  NativeFieldInfoPtr_UI_regionChange1_JAP
+   F -  NativeFieldInfoPtr_UI_MONEY
+   F -  NativeFieldInfoPtr_UI_MONEY_UP
+   F -  NativeFieldInfoPtr_UI_MONEY_DOWN
+   F -  NativeFieldInfoPtr_UI_REP
+   F -  NativeFieldInfoPtr_UI_REP_UP
+   F -  NativeFieldInfoPtr_UI_REP_DOWN
+   F -  NativeFieldInfoPtr_UI_HEAT
+   F -  NativeFieldInfoPtr_UI_HEAT_UP
+   F -  NativeFieldInfoPtr_UI_HEAT_DOWN
+   F -  NativeFieldInfoPtr_UI_moneyRepHeat
+   F -  NativeFieldInfoPtr_ui_changingMoneyRep
+   F -  NativeFieldInfoPtr_ui_changingMoneyRepTimer
+   F -  NativeFieldInfoPtr_customization_UI
+   F -  NativeFieldInfoPtr_customization_UI_subText
+   F -  NativeFieldInfoPtr_customization_UI_alpha
+   F -  NativeFieldInfoPtr_customization_fadeTime
+   F -  NativeFieldInfoPtr_customization_UI_Curve
+   F -  NativeFieldInfoPtr_customization_ui_cursor
+   F -  NativeFieldInfoPtr_customization_ui_cursorCross
+   F -  NativeFieldInfoPtr_ui_nowPlaying
+   F -  NativeFieldInfoPtr_ui_nowPlayingCurve
+   F -  NativeFieldInfoPtr_ui_nowPlayingText
+   F -  NativeFieldInfoPtr_ui_nowPlayingTimer
+   F -  NativeFieldInfoPtr_ui_nowPlayingScrollTimer
+   F -  NativeFieldInfoPtr_ui_nowPlayingTransfrom
+   F -  NativeFieldInfoPtr_gasBrakeMaxPos
+   F -  NativeFieldInfoPtr_steeringMaxPos
+   F -  NativeFieldInfoPtr_ui_speed
+   F -  NativeFieldInfoPtr_steeringMovment
+   F -  NativeFieldInfoPtr_gasBrakeMovement
+   F -  NativeFieldInfoPtr_UI_closestLight
+   F -  NativeFieldInfoPtr_distanceFromLightFar
+   F -  NativeFieldInfoPtr_distanceFromLightClose
+   F -  NativeFieldInfoPtr_distanceFromLight
+   F -  NativeFieldInfoPtr_emitBrightness
+   F -  NativeFieldInfoPtr_emitBrightnessFalloff
+   F -  NativeFieldInfoPtr_colorEmit
+   F -  NativeFieldInfoPtr_backgroundEmit
+   F -  NativeFieldInfoPtr_backgroundValue
+   F -  NativeFieldInfoPtr_glassEmit
+   F -  NativeFieldInfoPtr_glassValue
+   F -  NativeFieldInfoPtr_needleMaterials
+   F -  NativeFieldInfoPtr_ui_displayGauges
+   F -  NativeFieldInfoPtr_car_crashCurve
+   F -  NativeFieldInfoPtr_car_crashsfxVHS
+   F -  NativeFieldInfoPtr_mobilePhone
+   F -  NativeFieldInfoPtr_screenState
+   F -  NativeFieldInfoPtr_phoneHome
+   F -  NativeFieldInfoPtr_phoneReadText
+   F -  NativeFieldInfoPtr_phoneCall
+   F -  NativeFieldInfoPtr_bottomLeftText
+   F -  NativeFieldInfoPtr_bottomRightText
+   F -  NativeFieldInfoPtr_phoneMsgNotif
+   F -  NativeFieldInfoPtr_phoneMsgHomescreenNotif
+   F -  NativeFieldInfoPtr_phoneMsgHomescreenNotif_text
+   F -  NativeFieldInfoPtr_phoneMsg_textCharacter
+   F -  NativeFieldInfoPtr_phoneMsg_text
+   F -  NativeFieldInfoPtr_phoneTexts_all
+   F -  NativeFieldInfoPtr_phoneTexts_currentText
+   F -  NativeFieldInfoPtr_phoneMsg_unreadText
+   F -  NativeFieldInfoPtr_phone_signalLines
+   F -  NativeFieldInfoPtr_phoneNowPlaying
+   F -  NativeFieldInfoPtr_nowPlayingSlide
+   F -  NativeFieldInfoPtr_nowPlayingSpeed
+   F -  NativeFieldInfoPtr_phoneDays
+   F -  NativeFieldInfoPtr_phoneHeightFull
+   F -  NativeFieldInfoPtr_phoneHeightLow
+   F -  NativeFieldInfoPtr_phoneLerp
+   F -  NativeFieldInfoPtr_phoneLerpSpeed
+   F -  NativeFieldInfoPtr_phoneLerpCurve
+   F -  NativeFieldInfoPtr_phoneMusic_progressBarMin
+   F -  NativeFieldInfoPtr_phoneMusic_progressBarMax
+   F -  NativeFieldInfoPtr_phoneMusic_progressBar
+   F -  NativeFieldInfoPtr_phoneTime
+   F -  NativeFieldInfoPtr_phoneDay
+   F -  NativeFieldInfoPtr_phone_Calling
+   F -  NativeFieldInfoPtr_phone_Ringing
+   F -  NativeFieldInfoPtr_loading_videoClip
+   F -  NativeFieldInfoPtr_loading_blackScreen
+   F -  NativeFieldInfoPtr_loading_videoPlayer
+   F -  NativeFieldInfoPtr_loading_videoParent
+   F -  NativeFieldInfoPtr_loading_audioRotate
+   F -  NativeFieldInfoPtr_loading_audioVoices
+   F -  NativeFieldInfoPtr_loading_text_time
+   F -  NativeFieldInfoPtr_loading_text_speed
+   F -  NativeFieldInfoPtr_loading_text
+   F -  NativeFieldInfoPtr_loading_text_startEnd
+   F -  NativeFieldInfoPtr_demoFinal_parent
+   F -  NativeFieldInfoPtr_demoFinal_whiteScreen
+   F -  NativeFieldInfoPtr_demoFinal_text
+   F -  NativeFieldInfoPtr_loading_fadeIntoBlack_time
+   F -  NativeFieldInfoPtr_loading_crossFade_time
+   F -  NativeFieldInfoPtr_loading_fadeOut_time
+   F -  NativeFieldInfoPtr_loading_minCrossfadeTime
+   F -  NativeFieldInfoPtr_loading_fadingToBlack
+   F -  NativeFieldInfoPtr_loading_screenIsBlack
+   F -  NativeFieldInfoPtr_loading_deepBreathIn
+   F -  NativeFieldInfoPtr_loading_deepBreathOut
+   F -  NativeFieldInfoPtr_loading_deepBreathSource
+   F -  NativeFieldInfoPtr_loading_tickingClockSource
+   F -  NativeFieldInfoPtr_loading_tickingClock
+   F -  NativeFieldInfoPtr_loading_tickingClockText
+   F -  NativeFieldInfoPtr_loading_timeRemainingText
+   F -  NativeFieldInfoPtr_transition_vhsEffects
+   F -  NativeFieldInfoPtr_fading_fadeToBlackTimer
+   F -  NativeFieldInfoPtr_fading_fadeFromBlackTimer
+   F -  NativeFieldInfoPtr_regionUI_stop
+   F -  NativeFieldInfoPtr_regionUI_fadeTimer
+   F -  NativeFieldInfoPtr_regionUI_fadeCurve
+   F -  NativeFieldInfoPtr_regionDiscover
+   F -  NativeFieldInfoPtr_regionDiscover_timer
+   F -  NativeFieldInfoPtr_regionDiscover_name
+   F -  NativeFieldInfoPtr_currentRegion
+   F -  NativeFieldInfoPtr_currentRegionCache
+   F -  NativeFieldInfoPtr_phoneCall_onScreenPos
+   F -  NativeFieldInfoPtr_phoneCall_onScreenSlideSpeed
+   F -  NativeFieldInfoPtr_phoneCall_silhouette
+   F -  NativeFieldInfoPtr_phoneCall_silhouetteImage
+   F -  NativeFieldInfoPtr_phoneCallType
+   F -  NativeFieldInfoPtr_phoneCall_isOutgoingCall
+   F -  NativeFieldInfoPtr_phoneCall_debug
+   F -  NativeFieldInfoPtr_phoneCall_callingPickUpSpeed
+   F -  NativeFieldInfoPtr_phoneCall_outgoing
+   F -  NativeFieldInfoPtr_phoneCall_inProgress
+   F -  NativeFieldInfoPtr_phoneCall_incoming
+   F -  NativeFieldInfoPtr_phoneCall_outgoing_callerName
+   F -  NativeFieldInfoPtr_phoneCall_outgoing_callingAnim
+   F -  NativeFieldInfoPtr_phoneCall_incoming_callerName
+   F -  NativeFieldInfoPtr_phoneCall_incoming_callingAnim
+   F -  NativeFieldInfoPtr_phoneCall_callName
+   F -  NativeFieldInfoPtr_phoneCall_callDurationMin
+   F -  NativeFieldInfoPtr_phoneCall_callDurationSec
+   F -  NativeFieldInfoPtr_phoneCall_callDurationSecFlash
+   F -  NativeFieldInfoPtr_phoneCall_pickUpTimer
+   F -  NativeFieldInfoPtr_phoneCall_phoneCallingSequence
+   F -  NativeFieldInfoPtr_phoneRing
+   F -  NativeFieldInfoPtr_phoneCall_characterPlayerMessages
+   F -  NativeFieldInfoPtr_phoneCall_bettingActionChoice
+   F -  NativeFieldInfoPtr_phoneCall_playerChatText
+   F -  NativeFieldInfoPtr_phoneCall_aiChatText
+   F -  NativeFieldInfoPtr_phoneCall_playerChatTextALPHA
+   F -  NativeFieldInfoPtr_phoneCall_aiChatTextALPHA
+   F -  NativeFieldInfoPtr_phoneCall_waitForChatMessage
+   F -  NativeFieldInfoPtr_phoneCall_ActionsALPHA
+   F -  NativeFieldInfoPtr_phoneCall_debtMoneyOffer
+   F -  NativeFieldInfoPtr_phoneCall_bettingPrelimOffer
+   F -  NativeFieldInfoPtr_phoneCall_bettingPrelimAssign
+   F -  NativeFieldInfoPtr_phoneCall_bettingOfferFadeSpeed
+   F -  NativeFieldInfoPtr_phoneCall_bettingAcceptOffer
+   F -  NativeFieldInfoPtr_phoneCall_bettingFadeAccept
+   F -  NativeFieldInfoPtr_phoneCall_bettingMakeOffer
+   F -  NativeFieldInfoPtr_phoneCall_bettingFadeOffer
+   F -  NativeFieldInfoPtr_phoneCall_bettingMakeOfferText
+   F -  NativeFieldInfoPtr_phoneCall_bettingOffer
+   F -  NativeFieldInfoPtr_phoneCall_bettingPlayerOfferMax
+   F -  NativeFieldInfoPtr_phoneCall_bettingPlayerOfferMin
+   F -  NativeFieldInfoPtr_phoneCall_bettingOfferJump
+   F -  NativeFieldInfoPtr_phoneCall_bettingMessageCount
+   F -  NativeFieldInfoPtr_phoneCall_aiRacer
+   F -  NativeFieldInfoPtr_phoneCall_bettingChooseRace
+   F -  NativeFieldInfoPtr_phoneCall_bettingChooseRace_right
+   F -  NativeFieldInfoPtr_phoneCall_bettingChooseRace_left
+   F -  NativeFieldInfoPtr_phoneCall_bettingChooseRace_raceName
+   F -  NativeFieldInfoPtr_phoneCall_activeCaller
+   F -  NativeFieldInfoPtr_current_meetSpot
+   F -  NativeFieldInfoPtr_phoneCall_stressTimerVib
+   F -  NativeFieldInfoPtr_phoneCall_StressTimer
+   F -  NativeFieldInfoPtr_phoneCall_StressShakeMagnitude
+   F -  NativeFieldInfoPtr_phoneCall_StressBar
+   F -  NativeFieldInfoPtr_phoneCall_StressShakes
+   F -  NativeFieldInfoPtr_phoneCall_textScroll
+   F -  NativeFieldInfoPtr_ui_moneyRepSounds
+   F -  NativeFieldInfoPtr_ui_moneyRepClip
+   F -  NativeFieldInfoPtr_race_GPS_RT
+   F -  NativeFieldInfoPtr_race_rearView_mirror
+   F -  NativeFieldInfoPtr_race_raceTime
+   F -  NativeFieldInfoPtr_race_playerPosition
+   F -  NativeFieldInfoPtr_race_opponentCount
+   F -  NativeFieldInfoPtr_race_opponentSignalParent
+   F -  NativeFieldInfoPtr_race_opponentName
+   F -  NativeFieldInfoPtr_race_opponentSignals
+   F -  NativeFieldInfoPtr_race_opponentDistance
+   F -  NativeFieldInfoPtr_race_opponentConnectionLost
+   F -  NativeFieldInfoPtr_currentlyFading
+   F -  NativeFieldInfoPtr_race_UICanvasGroup
+   F -  NativeFieldInfoPtr_race_racerHasFinished
+   F -  NativeFieldInfoPtr_race_racerHasFinished_CG
+   F -  NativeFieldInfoPtr_race_winRaceWon
+   F -  NativeFieldInfoPtr_race_winRaceWonCurveAlpha
+   F -  NativeFieldInfoPtr_race_winRaceWonCurveMovement
+   F -  NativeFieldInfoPtr_race_endCardRaceResults
+   F -  NativeFieldInfoPtr_carMenu_active
+   F -  NativeFieldInfoPtr_carMenu_CA
+   F -  NativeFieldInfoPtr_carMenu_alpha
+   F -  NativeFieldInfoPtr_carMenu_UP
+   F -  NativeFieldInfoPtr_carMenu_UP_text
+   F -  NativeFieldInfoPtr_carMenu_RIGHT
+   F -  NativeFieldInfoPtr_carMenu_RIGHT_text
+   F -  NativeFieldInfoPtr_carMenu_LEFT
+   F -  NativeFieldInfoPtr_carMenu_LEFT_text
+   F -  NativeFieldInfoPtr_carMenuOpen_timeCache
+   F -  NativeFieldInfoPtr_gpsOverview_active
+   F -  NativeFieldInfoPtr_gpsOverview_CA
+   F -  NativeFieldInfoPtr_gpsOverview_rigPREFAB
+   F -  NativeFieldInfoPtr_gpsOverview_rig
+   F -  NativeFieldInfoPtr_gpsOverview_rigHeight
+   F -  NativeFieldInfoPtr_gpsOverview_speedText_1
+   F -  NativeFieldInfoPtr_gpsOverview_speedText_2
+   F -  NativeFieldInfoPtr_gpsOverview_zoomLevel
+   F -  NativeFieldInfoPtr_camera_flash
+   F -  NativeFieldInfoPtr_letterboxing_top
+   F -  NativeFieldInfoPtr_letterboxing_bottom
+   F -  NativeFieldInfoPtr_cinematic_letterboxing
+   F -  NativeFieldInfoPtr_moneyAdd_Speed
+   F -  NativeFieldInfoPtr_moneyAdd_SpeedCurve
+   F -  NativeFieldInfoPtr_playerId
+   F -  NativeFieldInfoPtr_player
+   F -  NativeFieldInfoPtr_playerCar
+   F -  NativeFieldInfoPtr_carData
+   F -  NativeFieldInfoPtr_indicators
+   F -  NativeFieldInfoPtr_engineStateCache
+   F -  NativeFieldInfoPtr_overwriteAnim
+   F -  NativeFieldInfoPtr_startUpAnim_timer
+   F -  NativeFieldInfoPtr_UI_inputHintCA
+   F -  NativeFieldInfoPtr_UI_inputHint
+   F -  NativeFieldInfoPtr_UI_hintReset
+   F -  NativeFieldInfoPtr_UI_cantPauseCA
+   F -  NativeFieldInfoPtr_cantPauseNow_inProgress
+   F -  NativeFieldInfoPtr_ui_showWarning
+   F -  NativeFieldInfoPtr_UI_WARNING
+   F -  NativeFieldInfoPtr_UI_SYMPTOMS
+   F -  NativeFieldInfoPtr_ui_warningText
+   F -  NativeFieldInfoPtr_ui_symptomsText
+   F -  NativeFieldInfoPtr_ui_symptomsTextCA
+   F -  NativeFieldInfoPtr_UI_UPDATELOG
+   F -  NativeFieldInfoPtr_canvasScaler
+   F -  NativeFieldInfoPtr_garage_textEdgeCase
+   F -  NativeFieldInfoPtr_nowPlayingScrollTarget
+   F -  NativeFieldInfoPtr_showMoney
+   F -  NativeFieldInfoPtr_lightMulti
+   F -  NativeFieldInfoPtr_phoneCall_stressTimer_canVibNow
+   F -  NativeFieldInfoPtr_raceChallenge
+   F -  NativeFieldInfoPtr_player_bannedCrews
+   F -  NativeFieldInfoPtr_chooseRace_currentRace
+   F -  NativeFieldInfoPtr_chooseRace_index
+   F -  NativeFieldInfoPtr_chooseRace_uiTimer
+   F -  NativeFieldInfoPtr_chooseRace_uiScrollAmount
+   F -  NativeFieldInfoPtr_phoneCall_lineStatic
+   F -  NativeFieldInfoPtr_phoneCall_lineStaticClip
+   F -  NativeFieldInfoPtr_phoneCall_voice
+   F -  NativeFieldInfoPtr_phoneCall_voiceMale
+   F -  NativeFieldInfoPtr_phoneCallAnim_inProgress
+   F -  NativeFieldInfoPtr_race_playerWasChallenged
+   F -  NativeFieldInfoPtr_ui_genericAlpha_cache
+   F -  NativeFieldInfoPtr_Betting_actionStage
+   F -  NativeFieldInfoPtr_ai_hasOfferedPlayer
+   F -  NativeFieldInfoPtr_glitchAnim_random
+   F -  NativeFieldInfoPtr_glitchAnim_timer
+   F -  NativeFieldInfoPtr_glitchAnim_timerSpeed
+   F -  NativeFieldInfoPtr_glitchAnim_material
+   F -  NativeFieldInfoPtr_glitchAnim_fade
+   F -  NativeFieldInfoPtr_glitchAnim_fadeEnd
+   F -  NativeFieldInfoPtr_glitchAnimMode
+   F -  NativeFieldInfoPtr_glitchFadeIn
+   F -  NativeFieldInfoPtr_cache_regionID
+   F -  NativeFieldInfoPtr_nowPlayingScrollAmount
+   F -  NativeFieldInfoPtr_loadingScreenScroll
+   F -  NativeFieldInfoPtr_loadingScreenAnim
+   F -  NativeFieldInfoPtr_loadingVideos_all
+   F -  NativeFieldInfoPtr_loadingVideo_clipSource
+   F -  NativeFieldInfoPtr_loading_loadingVideo
+   F -  NativeFieldInfoPtr_loadingScreen_2_finalFade
+   F -  NativeFieldInfoPtr_twelve_hoursRemaining
+   F -  NativeFieldInfoPtr_six_hoursRemaining
+   F -  NativeFieldInfoPtr_one_hoursRemaining
+   F -  NativeFieldInfoPtr_loading_loadingFullyOver
+   F -  NativeFieldInfoPtr_vhsNoise
+   F -  NativeFieldInfoPtr_crashEffectsTimer
+   F -  NativeFieldInfoPtr_crashIntensity_anim
+   F -  NativeFieldInfoPtr_crash_vhsEffects
+   F -  NativeFieldInfoPtr_crashIntensity_max
+   F -  NativeFieldInfoPtr_controllerVib
+   F -  NativeFieldInfoPtr_crash_controller_vib_playing
+   F -  NativeFieldInfoPtr_outOfBounds_vhs
+   F -  NativeFieldInfoPtr_moneyRep_rectTrans
+   F -  NativeFieldInfoPtr_endOfRace_anim
+   F -  NativeFieldInfoPtr_ui_warningOutOfFuel
+   F -  NativeFieldInfoPtr_warning_waitForInput
+   F -  NativeFieldInfoPtr_current_warningType
+   F -  NativeFieldInfoPtr_symptomsEffects
+   F -  NativeFieldInfoPtr_symptomsVhs_effects
+   F -  NativeFieldInfoPtr_symptomsStatic
+   F -  NativeFieldInfoPtr_symptomsStatic_clip
+   F -  NativeMethodInfoPtr_get_RCCSettings_Private_get_RCC_Settings_0
+   F -  NativeMethodInfoPtr_get_GodConstant_Private_get_GodConstant_0
+   F -  NativeMethodInfoPtr_fade_nosUI_Private_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_startNos_UI_Public_Void_Single_Single_0
+   F -  NativeMethodInfoPtr_nos_ui_Private_IEnumerator_Single_Single_0
+   F -  NativeMethodInfoPtr_cusotmization_setCursor_Public_Void_Int32_0
+   F -  NativeMethodInfoPtr_phone_msgSendNew_Public_Void_String_String_Boolean_PhoneText_Type_0
+   F -  NativeMethodInfoPtr_phone_msgNotif_Public_IEnumerator_0
+   F -  NativeMethodInfoPtr_phone_msgClear_Public_Void_0
+   F -  NativeMethodInfoPtr_phone_getText_Private_Void_0
+   F -  NativeMethodInfoPtr_phoneSignalLines_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_race_fadeConnectionLost_Public_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_race_setOpponentName_Public_Void_String_0
+   F -  NativeMethodInfoPtr_carMenu_Private_Void_0
+   F -  NativeMethodInfoPtr_gpsOverview_Private_Void_0
+   F -  NativeMethodInfoPtr_cantPauseNow_Public_IEnumerator_0
+   F -  NativeMethodInfoPtr_Awake_Private_Void_0
+   F -  NativeMethodInfoPtr_ClearAllGauges_Public_Void_0
+   F -  NativeMethodInfoPtr_AssignStockGauges_Public_Void_0
+   F -  NativeMethodInfoPtr_UI_Modes_Public_Void_0
+   F -  NativeMethodInfoPtr_reset_UI_Hint_Public_Void_0
+   F -  NativeMethodInfoPtr_getHintString_Private_String_String_0
+   F -  NativeMethodInfoPtr_set_ui_hint_local_Private_Void_String_String_0
+   F -  NativeMethodInfoPtr_Set_UI_Hint_Public_Void_String_String_0
+   F -  NativeMethodInfoPtr_Update_Private_Void_0
+   F -  NativeMethodInfoPtr_UI_Move_Private_Void_0
+   F -  NativeMethodInfoPtr_phoneMove_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_MobilePhone_Private_Void_0
+   F -  NativeMethodInfoPtr_GetValues_Private_Void_0
+   F -  NativeMethodInfoPtr_startUpAnim_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_numberSpacing_Public_Static_String_Single_0
+   F -  NativeMethodInfoPtr_bettingRacerAccepts_Private_Boolean_Int32_0
+   F -  NativeMethodInfoPtr_bettingRacerCountOffer_Private_Int32_Single_0
+   F -  NativeMethodInfoPtr_player_bettingMinMaxOffers_Private_Void_0
+   F -  NativeMethodInfoPtr_phoneCall_raceFixing_start_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_raceFixing_end_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_controller_stressVibrations_Private_Void_0
+   F -  NativeMethodInfoPtr_phoneCall_bossAfterRace_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_moneyLender_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_loanSharkIntro_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_loanShark_takeCars_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_gameStart_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_doubleOrNothing_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_meetSpotBetting_racerChallenge_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_meetSpotBetting_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_meetSpotBoss_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_meetSpotAttackStart_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_meetSpotAttack_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_meetSpotAttackEnd_Private_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_playerAcceptRejectOffer_Private_Void_0
+   F -  NativeMethodInfoPtr_playerNewOfferToAI_Private_Void_0
+   F -  NativeMethodInfoPtr_playerChooseRace_Private_Void_0
+   F -  NativeMethodInfoPtr_playChooseRaceUpdateRaceName_Private_Void_0
+   F -  NativeMethodInfoPtr_playerActionResetUI_Private_Void_0
+   F -  NativeMethodInfoPtr_phoneCall_playLineStatic_Private_Void_Boolean_0
+   F -  NativeMethodInfoPtr_phoneCall_playVoice_Private_Void_Boolean_Boolean_0
+   F -  NativeMethodInfoPtr_phoneCall_addText_Private_IEnumerator_String_addText_Type_0
+   F -  NativeMethodInfoPtr_phoneCall_startOutGoingCall_Public_Void_character_carPrefab_PhoneCallType_0
+   F -  NativeMethodInfoPtr_phoneCallAnim_playerOutgoingCall_Private_IEnumerator_character_carPrefab_Boolean_0
+   F -  NativeMethodInfoPtr_phoneCallAnim_Private_IEnumerator_character_carPrefab_Boolean_0
+   F -  NativeMethodInfoPtr_phoneCall_startIncomingCall_Public_Void_character_carPrefab_PhoneCallType_0
+   F -  NativeMethodInfoPtr_phoneCallAnim_playerIncomingCall_Private_IEnumerator_character_carPrefab_0
+   F -  NativeMethodInfoPtr_phoneCallAnim_endCall_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_phoneCall_aiBettingAction_Private_Void_Betting_AI_ActionType_0
+   F -  NativeMethodInfoPtr_aiBettingAction_Private_IEnumerator_Betting_AI_ActionType_0
+   F -  NativeMethodInfoPtr_phoneCall_characterSpawn_Private_IEnumerator_Image_0
+   F -  NativeMethodInfoPtr_fade_RegionUI_Private_Void_0
+   F -  NativeMethodInfoPtr_regionFade_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_start_fade_RegionUI_Public_Void_String_String_RegionCollider_ID_0
+   F -  NativeMethodInfoPtr_locationDiscovery_Public_IEnumerator_String_String_RegionCollider_ID_0
+   F -  NativeMethodInfoPtr_fade_nowPlaying_Private_Void_0
+   F -  NativeMethodInfoPtr_start_fade_nowPlaying_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr_customization_UI_startFade_Public_Void_String_Boolean_String_0
+   F -  NativeMethodInfoPtr_customization_UI_fade_Private_Void_0
+   F -  NativeMethodInfoPtr_LoadingScreenAnim_Private_Void_0
+   F -  NativeMethodInfoPtr_loadingScreenAudio_Private_IEnumerator_loadingScreen_container_0
+   F -  NativeMethodInfoPtr_LoadingScreen_1_Public_IEnumerator_Int32_Single_Boolean_0
+   F -  NativeMethodInfoPtr_loadingScreen_playVideo_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_LoadingScreen_2_Public_IEnumerator_Boolean_0
+   F -  NativeMethodInfoPtr_start_fadeToBlack_Public_Void_Single_Boolean_Boolean_Boolean_0
+   F -  NativeMethodInfoPtr_fadeToBlack_screenWipe_Public_IEnumerator_Single_Boolean_Boolean_Boolean_String_0
+   F -  NativeMethodInfoPtr_fadeFromBlack_screenWipe_Public_IEnumerator_Single_Boolean_String_0
+   F -  NativeMethodInfoPtr_crash_SFXEnum_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_crash_effectsStart_Public_Void_Single_Boolean_0
+   F -  NativeMethodInfoPtr_crash_controller_vibration_Private_IEnumerator_0
+   F -  NativeMethodInfoPtr_crash_effectsUpdate_Private_Void_0
+   F -  NativeMethodInfoPtr_change_MoneyRep_Public_IEnumerator_Single_Single_Single_Single_Single_Single_Boolean_change_MoneyAnimType_0
+   F -  NativeMethodInfoPtr_sendFadeMessage_START_Public_Void_String_0
+   F -  NativeMethodInfoPtr_sendFadeMessage_Private_IEnumerator_String_0
+   F -  NativeMethodInfoPtr_race_fadeRaceUI_Public_IEnumerator_Single_Boolean_0
+   F -  NativeMethodInfoPtr_race_status_Public_IEnumerator_String_0
+   F -  NativeMethodInfoPtr_letterboxing_Public_IEnumerator_Boolean_Boolean_0
+   F -  NativeMethodInfoPtr_ui_sendWarning_alt_Public_Void_String_sendWarning_hintType_0
+   F -  NativeMethodInfoPtr_ui_sendWarning_Public_IEnumerator_String_sendWarning_hintType_0
+   F -  NativeMethodInfoPtr_ui_sendSymptoms_Public_IEnumerator_String_Boolean_0
+   F -  NativeMethodInfoPtr_destroyAudioListener_Public_Void_0
+   F -  NativeMethodInfoPtr_vhs_effectsToggle_Public_Void_Boolean_0
+   F -  NativeMethodInfoPtr__ctor_Public_Void_0
+   P RCC_Settings RCCSettingsInstance getset
+   P GodConstant GodConstantInstance getset
+   P  uigauges getset
+   P  uimobilePhone getset
+   P  uiLight getset
+   P  uiLoadingScreen getset
+   P  uiphoneCall getset
+   P  uiButtonSounds getset
+   P  uiRace getset
+   P CanvasGroup ui_generic getset
+   P CanvasGroup ui_NOS getset
+   P RectTransform ui_NOSMask getset
+   P GameObject ui_handbrake getset
+   P  fadeNosUI getset
+   P  NOSwait_forAnim getset
+   P GameObject UI_MobilePhone getset
+   P  UI_Movement getset
+   P CanvasGroup UI_regionChange1 getset
+   P Text UI_regionChange1_ENG getset
+   P Text UI_regionChange1_JAP getset
+   P Text UI_MONEY getset
+   P Image UI_MONEY_UP getset
+   P Image UI_MONEY_DOWN getset
+   P Text UI_REP getset
+   P Image UI_REP_UP getset
+   P Image UI_REP_DOWN getset
+   P Text UI_HEAT getset
+   P Image UI_HEAT_UP getset
+   P Image UI_HEAT_DOWN getset
+   P CanvasGroup UI_moneyRepHeat getset
+   P  ui_changingMoneyRep getset
+   P  ui_changingMoneyRepTimer getset
+   P Text customization_UI getset
+   P Text customization_UI_subText getset
+   P CanvasGroup customization_UI_alpha getset
+   P  customization_fadeTime getset
+   P AnimationCurve customization_UI_Curve getset
+   P GameObject customization_ui_cursor getset
+   P GameObject customization_ui_cursorCross getset
+   P CanvasGroup ui_nowPlaying getset
+   P AnimationCurve ui_nowPlayingCurve getset
+   P Text ui_nowPlayingText getset
+   P  ui_nowPlayingTimer getset
+   P  ui_nowPlayingScrollTimer getset
+   P RectTransform ui_nowPlayingTransfrom getset
+   P  gasBrakeMaxPos getset
+   P  steeringMaxPos getset
+   P  ui_speed getset
+   P  steeringMovment getset
+   P  gasBrakeMovement getset
+   P streetLight UI_closestLight getset
+   P  distanceFromLightFar getset
+   P  distanceFromLightClose getset
+   P  distanceFromLight getset
+   P  emitBrightness getset
+   P AnimationCurve emitBrightnessFalloff getset
+   P Color colorEmit getset
+   P  backgroundEmit getset
+   P  backgroundValue getset
+   P  glassEmit getset
+   P  glassValue getset
+   P  needleMaterials getset
+   P List`1 ui_displayGauges getset
+   P AnimationCurve car_crashCurve getset
+   P AudioClip car_crashsfxVHS getset
+   P RectTransform mobilePhone getset
+   P ScreenState screenState getset
+   P GameObject phoneHome getset
+   P GameObject phoneReadText getset
+   P GameObject phoneCall getset
+   P Text bottomLeftText getset
+   P Text bottomRightText getset
+   P RectTransform phoneMsgNotif getset
+   P GameObject phoneMsgHomescreenNotif getset
+   P Text phoneMsgHomescreenNotif_text getset
+   P Text phoneMsg_textCharacter getset
+   P Text phoneMsg_text getset
+   P List`1 phoneTexts_all getset
+   P  phoneTexts_currentText getset
+   P  phoneMsg_unreadText getset
+   P  phone_signalLines getset
+   P Text phoneNowPlaying getset
+   P  nowPlayingSlide getset
+   P  nowPlayingSpeed getset
+   P  phoneDays getset
+   P  phoneHeightFull getset
+   P  phoneHeightLow getset
+   P  phoneLerp getset
+   P  phoneLerpSpeed getset
+   P AnimationCurve phoneLerpCurve getset
+   P  phoneMusic_progressBarMin getset
+   P  phoneMusic_progressBarMax getset
+   P Image phoneMusic_progressBar getset
+   P Text phoneTime getset
+   P Text phoneDay getset
+   P AudioClip phone_Calling getset
+   P AudioClip phone_Ringing getset
+   P VideoClip loading_videoClip getset
+   P CanvasGroup loading_blackScreen getset
+   P VideoPlayer loading_videoPlayer getset
+   P GameObject loading_videoParent getset
+   P Transform loading_audioRotate getset
+   P AudioSource loading_audioVoices getset
+   P  loading_text_time getset
+   P  loading_text_speed getset
+   P RectTransform loading_text getset
+   P  loading_text_startEnd getset
+   P GameObject demoFinal_parent getset
+   P CanvasGroup demoFinal_whiteScreen getset
+   P Text demoFinal_text getset
+   P  loading_fadeIntoBlack_time getset
+   P  loading_crossFade_time getset
+   P  loading_fadeOut_time getset
+   P  loading_minCrossfadeTime getset
+   P  loading_fadingToBlack getset
+   P  loading_screenIsBlack getset
+   P AudioClip loading_deepBreathIn getset
+   P AudioClip loading_deepBreathOut getset
+   P AudioSource loading_deepBreathSource getset
+   P AudioSource loading_tickingClockSource getset
+   P AudioClip loading_tickingClock getset
+   P Text loading_tickingClockText getset
+   P Text loading_timeRemainingText getset
+   P postVHSPro transition_vhsEffects getset
+   P  fading_fadeToBlackTimer getset
+   P  fading_fadeFromBlackTimer getset
+   P  regionUI_stop getset
+   P  regionUI_fadeTimer getset
+   P AnimationCurve regionUI_fadeCurve getset
+   P  regionDiscover getset
+   P  regionDiscover_timer getset
+   P  regionDiscover_name getset
+   P RegionCollider_ID currentRegion getset
+   P RegionCollider_ID currentRegionCache getset
+   P  phoneCall_onScreenPos getset
+   P  phoneCall_onScreenSlideSpeed getset
+   P RectTransform phoneCall_silhouette getset
+   P Image phoneCall_silhouetteImage getset
+   P PhoneCallType phoneCallType getset
+   P  phoneCall_isOutgoingCall getset
+   P  phoneCall_debug getset
+   P  phoneCall_callingPickUpSpeed getset
+   P GameObject phoneCall_outgoing getset
+   P GameObject phoneCall_inProgress getset
+   P GameObject phoneCall_incoming getset
+   P Text phoneCall_outgoing_callerName getset
+   P Text phoneCall_outgoing_callingAnim getset
+   P Text phoneCall_incoming_callerName getset
+   P Text phoneCall_incoming_callingAnim getset
+   P Text phoneCall_callName getset
+   P Text phoneCall_callDurationMin getset
+   P Text phoneCall_callDurationSec getset
+   P Text phoneCall_callDurationSecFlash getset
+   P  phoneCall_pickUpTimer getset
+   P  phoneCall_phoneCallingSequence getset
+   P AudioSource phoneRing getset
+   P GameObject phoneCall_characterPlayerMessages getset
+   P GameObject phoneCall_bettingActionChoice getset
+   P Text phoneCall_playerChatText getset
+   P Text phoneCall_aiChatText getset
+   P CanvasGroup phoneCall_playerChatTextALPHA getset
+   P CanvasGroup phoneCall_aiChatTextALPHA getset
+   P  phoneCall_waitForChatMessage getset
+   P CanvasGroup phoneCall_ActionsALPHA getset
+   P  phoneCall_debtMoneyOffer getset
+   P  phoneCall_bettingPrelimOffer getset
+   P  phoneCall_bettingPrelimAssign getset
+   P  phoneCall_bettingOfferFadeSpeed getset
+   P CanvasGroup phoneCall_bettingAcceptOffer getset
+   P  phoneCall_bettingFadeAccept getset
+   P CanvasGroup phoneCall_bettingMakeOffer getset
+   P  phoneCall_bettingFadeOffer getset
+   P Text phoneCall_bettingMakeOfferText getset
+   P  phoneCall_bettingOffer getset
+   P  phoneCall_bettingPlayerOfferMax getset
+   P  phoneCall_bettingPlayerOfferMin getset
+   P  phoneCall_bettingOfferJump getset
+   P  phoneCall_bettingMessageCount getset
+   P car_AIRacer phoneCall_aiRacer getset
+   P CanvasGroup phoneCall_bettingChooseRace getset
+   P GameObject phoneCall_bettingChooseRace_right getset
+   P GameObject phoneCall_bettingChooseRace_left getset
+   P Text phoneCall_bettingChooseRace_raceName getset
+   P character_carPrefab phoneCall_activeCaller getset
+   P meetSpot current_meetSpot getset
+   P  phoneCall_stressTimerVib getset
+   P  phoneCall_StressTimer getset
+   P  phoneCall_StressShakeMagnitude getset
+   P RectTransform phoneCall_StressBar getset
+   P  phoneCall_StressShakes getset
+   P Scrollbar phoneCall_textScroll getset
+   P AudioSource ui_moneyRepSounds getset
+   P AudioClip ui_moneyRepClip getset
+   P RenderTexture race_GPS_RT getset
+   P GameObject race_rearView_mirror getset
+   P Text race_raceTime getset
+   P Text race_playerPosition getset
+   P Text race_opponentCount getset
+   P RectTransform race_opponentSignalParent getset
+   P Text race_opponentName getset
+   P  race_opponentSignals getset
+   P Text race_opponentDistance getset
+   P CanvasGroup race_opponentConnectionLost getset
+   P  currentlyFading getset
+   P CanvasGroup race_UICanvasGroup getset
+   P Text race_racerHasFinished getset
+   P CanvasGroup race_racerHasFinished_CG getset
+   P RectTransform race_winRaceWon getset
+   P AnimationCurve race_winRaceWonCurveAlpha getset
+   P AnimationCurve race_winRaceWonCurveMovement getset
+   P CanvasGroup race_endCardRaceResults getset
+   P  carMenu_active getset
+   P CanvasGroup carMenu_CA getset
+   P  carMenu_alpha getset
+   P CanvasGroup carMenu_UP getset
+   P Text carMenu_UP_text getset
+   P CanvasGroup carMenu_RIGHT getset
+   P Text carMenu_RIGHT_text getset
+   P CanvasGroup carMenu_LEFT getset
+   P Text carMenu_LEFT_text getset
+   P  carMenuOpen_timeCache getset
+   P  gpsOverview_active getset
+   P CanvasGroup gpsOverview_CA getset
+   P gpsOverhead_cam gpsOverview_rigPREFAB getset
+   P gpsOverhead_cam gpsOverview_rig getset
+   P  gpsOverview_rigHeight getset
+   P Text gpsOverview_speedText_1 getset
+   P Text gpsOverview_speedText_2 getset
+   P  gpsOverview_zoomLevel getset
+   P GameObject camera_flash getset
+   P RectTransform letterboxing_top getset
+   P RectTransform letterboxing_bottom getset
+   P GameObject cinematic_letterboxing getset
+   P  moneyAdd_Speed getset
+   P AnimationCurve moneyAdd_SpeedCurve getset
+   P  playerId getset
+   P Player player getset
+   P RCC_CarControllerV3 playerCar getset
+   P CarData carData getset
+   P IndicatorsOn indicators getset
+   P  engineStateCache getset
+   P  overwriteAnim getset
+   P  startUpAnim_timer getset
+   P CanvasGroup UI_inputHintCA getset
+   P Text UI_inputHint getset
+   P  UI_hintReset getset
+   P CanvasGroup UI_cantPauseCA getset
+   P  cantPauseNow_inProgress getset
+   P  ui_showWarning getset
+   P GameObject UI_WARNING getset
+   P GameObject UI_SYMPTOMS getset
+   P Text ui_warningText getset
+   P Text ui_symptomsText getset
+   P CanvasGroup ui_symptomsTextCA getset
+   P scrollParent UI_UPDATELOG getset
+   P CanvasScaler canvasScaler getset
+   P  garage_textEdgeCase getset
+   P  nowPlayingScrollTarget getset
+   P  showMoney getset
+   P  lightMulti getset
+   P  phoneCall_stressTimer_canVibNow getset
+   P RaceChallenge raceChallenge getset
+   P List`1 player_bannedCrews getset
+   P raceSpot chooseRace_currentRace getset
+   P  chooseRace_index getset
+   P  chooseRace_uiTimer getset
+   P  chooseRace_uiScrollAmount getset
+   P AudioSource phoneCall_lineStatic getset
+   P AudioClip phoneCall_lineStaticClip getset
+   P AudioSource phoneCall_voice getset
+   P AudioClip phoneCall_voiceMale getset
+   P  phoneCallAnim_inProgress getset
+   P  race_playerWasChallenged getset
+   P  ui_genericAlpha_cache getset
+   P Betting_ActionStageType Betting_actionStage getset
+   P  ai_hasOfferedPlayer getset
+   P  glitchAnim_random getset
+   P  glitchAnim_timer getset
+   P  glitchAnim_timerSpeed getset
+   P Material glitchAnim_material getset
+   P  glitchAnim_fade getset
+   P  glitchAnim_fadeEnd getset
+   P GlitchAnimMode glitchAnimMode getset
+   P AnimationCurve glitchFadeIn getset
+   P RegionCollider_ID cache_regionID getset
+   P  nowPlayingScrollAmount getset
+   P  loadingScreenScroll getset
+   P  loadingScreenAnim getset
+   P  loadingVideos_all getset
+   P Text loadingVideo_clipSource getset
+   P  loading_loadingVideo getset
+   P  loadingScreen_2_finalFade getset
+   P  twelve_hoursRemaining getset
+   P  six_hoursRemaining getset
+   P  one_hoursRemaining getset
+   P  loading_loadingFullyOver getset
+   P AudioSource vhsNoise getset
+   P  crashEffectsTimer getset
+   P  crashIntensity_anim getset
+   P postVHSPro crash_vhsEffects getset
+   P  crashIntensity_max getset
+   P  controllerVib getset
+   P  crash_controller_vib_playing getset
+   P  outOfBounds_vhs getset
+   P RectTransform moneyRep_rectTrans getset
+   P  endOfRace_anim getset
+   P GameObject ui_warningOutOfFuel getset
+   P  warning_waitForInput getset
+   P sendWarning_hintType current_warningType getset
+   P  symptomsEffects getset
+   P  symptomsVhs_effects getset
+   P AudioSource symptomsStatic getset
+   P AudioClip symptomsStatic_clip getset
+   P RCC_Settings RCCSettings get
+   P GodConstant GodConstant get
+   M + RCC_Settings get_RCCSettings()
+   M + GodConstant get_GodConstant()
+   M +  fade_nosUI()
+   M +  startNos_UI()
+   M +  nos_ui()
+   M +  cusotmization_setCursor()
+   M +  phone_msgSendNew()
+   M + IEnumerator phone_msgNotif()
+   M +  phone_msgClear()
+   M +  phone_getText()
+   M + IEnumerator phoneSignalLines()
+   M +  race_fadeConnectionLost()
+   M +  race_setOpponentName()
+   M +  carMenu()
+   M +  gpsOverview()
+   M + IEnumerator cantPauseNow()
+   M +  Awake()
+   M +  ClearAllGauges()
+   M +  AssignStockGauges()
+   M +  UI_Modes()
+   M +  reset_UI_Hint()
+   M +  getHintString()
+   M +  set_ui_hint_local()
+   M +  Set_UI_Hint()
+   M +  Update()
+   M +  UI_Move()
+   M +  phoneMove()
+   M +  MobilePhone()
+   M +  GetValues()
+   M + IEnumerator startUpAnim()
+   M +s  numberSpacing()
+   M +  bettingRacerAccepts()
+   M +  bettingRacerCountOffer()
+   M +  player_bettingMinMaxOffers()
+   M + IEnumerator phoneCall_raceFixing_start()
+   M + IEnumerator phoneCall_raceFixing_end()
+   M +  controller_stressVibrations()
+   M + IEnumerator phoneCall_bossAfterRace()
+   M + IEnumerator phoneCall_moneyLender()
+   M + IEnumerator phoneCall_loanSharkIntro()
+   M + IEnumerator phoneCall_loanShark_takeCars()
+   M + IEnumerator phoneCall_gameStart()
+   M + IEnumerator phoneCall_doubleOrNothing()
+   M + IEnumerator phoneCall_meetSpotBetting_racerChallenge()
+   M + IEnumerator phoneCall_meetSpotBetting()
+   M + IEnumerator phoneCall_meetSpotBoss()
+   M + IEnumerator phoneCall_meetSpotAttackStart()
+   M + IEnumerator phoneCall_meetSpotAttack()
+   M +  phoneCall_meetSpotAttackEnd()
+   M +  playerAcceptRejectOffer()
+   M +  playerNewOfferToAI()
+   M +  playerChooseRace()
+   M +  playChooseRaceUpdateRaceName()
+   M +  playerActionResetUI()
+   M +  phoneCall_playLineStatic()
+   M +  phoneCall_playVoice()
+   M +  phoneCall_addText()
+   M +  phoneCall_startOutGoingCall()
+   M +  phoneCallAnim_playerOutgoingCall()
+   M +  phoneCallAnim()
+   M +  phoneCall_startIncomingCall()
+   M + IEnumerator phoneCallAnim_playerIncomingCall(character_carPrefab caller)
+   M + IEnumerator phoneCallAnim_endCall()
+   M +  phoneCall_aiBettingAction()
+   M + IEnumerator aiBettingAction(Betting_AI_ActionType aiBetting_actionType)
+   M + IEnumerator phoneCall_characterSpawn(Image imageIndex)
+   M +  fade_RegionUI()
+   M + IEnumerator regionFade()
+   M +  start_fade_RegionUI()
+   M +  locationDiscovery()
+   M +  fade_nowPlaying()
+   M +  start_fade_nowPlaying()
+   M +  customization_UI_startFade()
+   M +  customization_UI_fade()
+   M +  LoadingScreenAnim()
+   M + IEnumerator loadingScreenAudio(loadingScreen_container LS_container)
+   M +  LoadingScreen_1()
+   M + IEnumerator loadingScreen_playVideo()
+   M +  LoadingScreen_2()
+   M +  start_fadeToBlack()
+   M +  fadeToBlack_screenWipe()
+   M +  fadeFromBlack_screenWipe()
+   M + IEnumerator crash_SFXEnum()
+   M +  crash_effectsStart()
+   M + IEnumerator crash_controller_vibration()
+   M +  crash_effectsUpdate()
+   M +  change_MoneyRep()
+   M +  sendFadeMessage_START()
+   M +  sendFadeMessage()
+   M +  race_fadeRaceUI()
+   M +  race_status()
+   M +  letterboxing()
+   M +  ui_sendWarning_alt()
+   M +  ui_sendWarning()
+   M +  ui_sendSymptoms()
+   M +  destroyAudioListener()
+   M +  vhs_effectsToggle()
+   M + RCC_Settings get_RCCSettingsInstance()
+   M +  set_RCCSettingsInstance()
+   M + GodConstant get_GodConstantInstance()
+   M +  set_GodConstantInstance()
+   M +  get_uigauges()
+   M +  set_uigauges()
+   M +  get_uimobilePhone()
+   M +  set_uimobilePhone()
+   M +  get_uiLight()
+   M +  set_uiLight()
+   M +  get_uiLoadingScreen()
+   M +  set_uiLoadingScreen()
+   M +  get_uiphoneCall()
+   M +  set_uiphoneCall()
+   M +  get_uiButtonSounds()
+   M +  set_uiButtonSounds()
+   M +  get_uiRace()
+   M +  set_uiRace()
+   M + CanvasGroup get_ui_generic()
+   M +  set_ui_generic()
+   M + CanvasGroup get_ui_NOS()
+   M +  set_ui_NOS()
+   M + RectTransform get_ui_NOSMask()
+   M +  set_ui_NOSMask()
+   M + GameObject get_ui_handbrake()
+   M +  set_ui_handbrake()
+   M +  get_fadeNosUI()
+   M +  set_fadeNosUI()
+   M +  get_NOSwait_forAnim()
+   M +  set_NOSwait_forAnim()
+   M + GameObject get_UI_MobilePhone()
+   M +  set_UI_MobilePhone()
+   M +  get_UI_Movement()
+   M +  set_UI_Movement()
+   M + CanvasGroup get_UI_regionChange1()
+   M +  set_UI_regionChange1()
+   M + Text get_UI_regionChange1_ENG()
+   M +  set_UI_regionChange1_ENG()
+   M + Text get_UI_regionChange1_JAP()
+   M +  set_UI_regionChange1_JAP()
+   M + Text get_UI_MONEY()
+   M +  set_UI_MONEY()
+   M + Image get_UI_MONEY_UP()
+   M +  set_UI_MONEY_UP()
+   M + Image get_UI_MONEY_DOWN()
+   M +  set_UI_MONEY_DOWN()
+   M + Text get_UI_REP()
+   M +  set_UI_REP()
+   M + Image get_UI_REP_UP()
+   M +  set_UI_REP_UP()
+   M + Image get_UI_REP_DOWN()
+   M +  set_UI_REP_DOWN()
+   M + Text get_UI_HEAT()
+   M +  set_UI_HEAT()
+   M + Image get_UI_HEAT_UP()
+   M +  set_UI_HEAT_UP()
+   M + Image get_UI_HEAT_DOWN()
+   M +  set_UI_HEAT_DOWN()
+   M + CanvasGroup get_UI_moneyRepHeat()
+   M +  set_UI_moneyRepHeat()
+   M +  get_ui_changingMoneyRep()
+   M +  set_ui_changingMoneyRep()
+   M +  get_ui_changingMoneyRepTimer()
+   M +  set_ui_changingMoneyRepTimer()
+   M + Text get_customization_UI()
+   M +  set_customization_UI()
+   M + Text get_customization_UI_subText()
+   M +  set_customization_UI_subText()
+   M + CanvasGroup get_customization_UI_alpha()
+   M +  set_customization_UI_alpha()
+   M +  get_customization_fadeTime()
+   M +  set_customization_fadeTime()
+   M + AnimationCurve get_customization_UI_Curve()
+   M +  set_customization_UI_Curve()
+   M + GameObject get_customization_ui_cursor()
+   M +  set_customization_ui_cursor()
+   M + GameObject get_customization_ui_cursorCross()
+   M +  set_customization_ui_cursorCross()
+   M + CanvasGroup get_ui_nowPlaying()
+   M +  set_ui_nowPlaying()
+   M + AnimationCurve get_ui_nowPlayingCurve()
+   M +  set_ui_nowPlayingCurve()
+   M + Text get_ui_nowPlayingText()
+   M +  set_ui_nowPlayingText()
+   M +  get_ui_nowPlayingTimer()
+   M +  set_ui_nowPlayingTimer()
+   M +  get_ui_nowPlayingScrollTimer()
+   M +  set_ui_nowPlayingScrollTimer()
+   M + RectTransform get_ui_nowPlayingTransfrom()
+   M +  set_ui_nowPlayingTransfrom()
+   M +  get_gasBrakeMaxPos()
+   M +  set_gasBrakeMaxPos()
+   M +  get_steeringMaxPos()
+   M +  set_steeringMaxPos()
+   M +  get_ui_speed()
+   M +  set_ui_speed()
+   M +  get_steeringMovment()
+   M +  set_steeringMovment()
+   M +  get_gasBrakeMovement()
+   M +  set_gasBrakeMovement()
+   M + streetLight get_UI_closestLight()
+   M +  set_UI_closestLight()
+   M +  get_distanceFromLightFar()
+   M +  set_distanceFromLightFar()
+   M +  get_distanceFromLightClose()
+   M +  set_distanceFromLightClose()
+   M +  get_distanceFromLight()
+   M +  set_distanceFromLight()
+   M +  get_emitBrightness()
+   M +  set_emitBrightness()
+   M + AnimationCurve get_emitBrightnessFalloff()
+   M +  set_emitBrightnessFalloff()
+   M + Color get_colorEmit()
+   M +  set_colorEmit()
+   M +  get_backgroundEmit()
+   M +  set_backgroundEmit()
+   M +  get_backgroundValue()
+   M +  set_backgroundValue()
+   M +  get_glassEmit()
+   M +  set_glassEmit()
+   M +  get_glassValue()
+   M +  set_glassValue()
+   M +  get_needleMaterials()
+   M +  set_needleMaterials()
+   M + List`1 get_ui_displayGauges()
+   M +  set_ui_displayGauges()
+   M + AnimationCurve get_car_crashCurve()
+   M +  set_car_crashCurve()
+   M + AudioClip get_car_crashsfxVHS()
+   M +  set_car_crashsfxVHS()
+   M + RectTransform get_mobilePhone()
+   M +  set_mobilePhone()
+   M + ScreenState get_screenState()
+   M +  set_screenState()
+   M + GameObject get_phoneHome()
+   M +  set_phoneHome()
+   M + GameObject get_phoneReadText()
+   M +  set_phoneReadText()
+   M + GameObject get_phoneCall()
+   M +  set_phoneCall()
+   M + Text get_bottomLeftText()
+   M +  set_bottomLeftText()
+   M + Text get_bottomRightText()
+   M +  set_bottomRightText()
+   M + RectTransform get_phoneMsgNotif()
+   M +  set_phoneMsgNotif()
+   M + GameObject get_phoneMsgHomescreenNotif()
+   M +  set_phoneMsgHomescreenNotif()
+   M + Text get_phoneMsgHomescreenNotif_text()
+   M +  set_phoneMsgHomescreenNotif_text()
+   M + Text get_phoneMsg_textCharacter()
+   M +  set_phoneMsg_textCharacter()
+   M + Text get_phoneMsg_text()
+   M +  set_phoneMsg_text()
+   M + List`1 get_phoneTexts_all()
+   M +  set_phoneTexts_all()
+   M +  get_phoneTexts_currentText()
+   M +  set_phoneTexts_currentText()
+   M +  get_phoneMsg_unreadText()
+   M +  set_phoneMsg_unreadText()
+   M +  get_phone_signalLines()
+   M +  set_phone_signalLines()
+   M + Text get_phoneNowPlaying()
+   M +  set_phoneNowPlaying()
+   M +  get_nowPlayingSlide()
+   M +  set_nowPlayingSlide()
+   M +  get_nowPlayingSpeed()
+   M +  set_nowPlayingSpeed()
+   M +  get_phoneDays()
+   M +  set_phoneDays()
+   M +  get_phoneHeightFull()
+   M +  set_phoneHeightFull()
+   M +  get_phoneHeightLow()
+   M +  set_phoneHeightLow()
+   M +  get_phoneLerp()
+   M +  set_phoneLerp()
+   M +  get_phoneLerpSpeed()
+   M +  set_phoneLerpSpeed()
+   M + AnimationCurve get_phoneLerpCurve()
+   M +  set_phoneLerpCurve()
+   M +  get_phoneMusic_progressBarMin()
+   M +  set_phoneMusic_progressBarMin()
+   M +  get_phoneMusic_progressBarMax()
+   M +  set_phoneMusic_progressBarMax()
+   M + Image get_phoneMusic_progressBar()
+   M +  set_phoneMusic_progressBar()
+   M + Text get_phoneTime()
+   M +  set_phoneTime()
+   M + Text get_phoneDay()
+   M +  set_phoneDay()
+   M + AudioClip get_phone_Calling()
+   M +  set_phone_Calling()
+   M + AudioClip get_phone_Ringing()
+   M +  set_phone_Ringing()
+   M + VideoClip get_loading_videoClip()
+   M +  set_loading_videoClip()
+   M + CanvasGroup get_loading_blackScreen()
+   M +  set_loading_blackScreen()
+   M + VideoPlayer get_loading_videoPlayer()
+   M +  set_loading_videoPlayer()
+   M + GameObject get_loading_videoParent()
+   M +  set_loading_videoParent()
+   M + Transform get_loading_audioRotate()
+   M +  set_loading_audioRotate()
+   M + AudioSource get_loading_audioVoices()
+   M +  set_loading_audioVoices()
+   M +  get_loading_text_time()
+   M +  set_loading_text_time()
+   M +  get_loading_text_speed()
+   M +  set_loading_text_speed()
+   M + RectTransform get_loading_text()
+   M +  set_loading_text()
+   M +  get_loading_text_startEnd()
+   M +  set_loading_text_startEnd()
+   M + GameObject get_demoFinal_parent()
+   M +  set_demoFinal_parent()
+   M + CanvasGroup get_demoFinal_whiteScreen()
+   M +  set_demoFinal_whiteScreen()
+   M + Text get_demoFinal_text()
+   M +  set_demoFinal_text()
+   M +  get_loading_fadeIntoBlack_time()
+   M +  set_loading_fadeIntoBlack_time()
+   M +  get_loading_crossFade_time()
+   M +  set_loading_crossFade_time()
+   M +  get_loading_fadeOut_time()
+   M +  set_loading_fadeOut_time()
+   M +  get_loading_minCrossfadeTime()
+   M +  set_loading_minCrossfadeTime()
+   M +  get_loading_fadingToBlack()
+   M +  set_loading_fadingToBlack()
+   M +  get_loading_screenIsBlack()
+   M +  set_loading_screenIsBlack()
+   M + AudioClip get_loading_deepBreathIn()
+   M +  set_loading_deepBreathIn()
+   M + AudioClip get_loading_deepBreathOut()
+   M +  set_loading_deepBreathOut()
+   M + AudioSource get_loading_deepBreathSource()
+   M +  set_loading_deepBreathSource()
+   M + AudioSource get_loading_tickingClockSource()
+   M +  set_loading_tickingClockSource()
+   M + AudioClip get_loading_tickingClock()
+   M +  set_loading_tickingClock()
+   M + Text get_loading_tickingClockText()
+   M +  set_loading_tickingClockText()
+   M + Text get_loading_timeRemainingText()
+   M +  set_loading_timeRemainingText()
+   M + postVHSPro get_transition_vhsEffects()
+   M +  set_transition_vhsEffects()
+   M +  get_fading_fadeToBlackTimer()
+   M +  set_fading_fadeToBlackTimer()
+   M +  get_fading_fadeFromBlackTimer()
+   M +  set_fading_fadeFromBlackTimer()
+   M +  get_regionUI_stop()
+   M +  set_regionUI_stop()
+   M +  get_regionUI_fadeTimer()
+   M +  set_regionUI_fadeTimer()
+   M + AnimationCurve get_regionUI_fadeCurve()
+   M +  set_regionUI_fadeCurve()
+   M +  get_regionDiscover()
+   M +  set_regionDiscover()
+   M +  get_regionDiscover_timer()
+   M +  set_regionDiscover_timer()
+   M +  get_regionDiscover_name()
+   M +  set_regionDiscover_name()
+   M + RegionCollider_ID get_currentRegion()
+   M +  set_currentRegion()
+   M + RegionCollider_ID get_currentRegionCache()
+   M +  set_currentRegionCache()
+   M +  get_phoneCall_onScreenPos()
+   M +  set_phoneCall_onScreenPos()
+   M +  get_phoneCall_onScreenSlideSpeed()
+   M +  set_phoneCall_onScreenSlideSpeed()
+   M + RectTransform get_phoneCall_silhouette()
+   M +  set_phoneCall_silhouette()
+   M + Image get_phoneCall_silhouetteImage()
+   M +  set_phoneCall_silhouetteImage()
+   M + PhoneCallType get_phoneCallType()
+   M +  set_phoneCallType()
+   M +  get_phoneCall_isOutgoingCall()
+   M +  set_phoneCall_isOutgoingCall()
+   M +  get_phoneCall_debug()
+   M +  set_phoneCall_debug()
+   M +  get_phoneCall_callingPickUpSpeed()
+   M +  set_phoneCall_callingPickUpSpeed()
+   M + GameObject get_phoneCall_outgoing()
+   M +  set_phoneCall_outgoing()
+   M + GameObject get_phoneCall_inProgress()
+   M +  set_phoneCall_inProgress()
+   M + GameObject get_phoneCall_incoming()
+   M +  set_phoneCall_incoming()
+   M + Text get_phoneCall_outgoing_callerName()
+   M +  set_phoneCall_outgoing_callerName()
+   M + Text get_phoneCall_outgoing_callingAnim()
+   M +  set_phoneCall_outgoing_callingAnim()
+   M + Text get_phoneCall_incoming_callerName()
+   M +  set_phoneCall_incoming_callerName()
+   M + Text get_phoneCall_incoming_callingAnim()
+   M +  set_phoneCall_incoming_callingAnim()
+   M + Text get_phoneCall_callName()
+   M +  set_phoneCall_callName()
+   M + Text get_phoneCall_callDurationMin()
+   M +  set_phoneCall_callDurationMin()
+   M + Text get_phoneCall_callDurationSec()
+   M +  set_phoneCall_callDurationSec()
+   M + Text get_phoneCall_callDurationSecFlash()
+   M +  set_phoneCall_callDurationSecFlash()
+   M +  get_phoneCall_pickUpTimer()
+   M +  set_phoneCall_pickUpTimer()
+   M +  get_phoneCall_phoneCallingSequence()
+   M +  set_phoneCall_phoneCallingSequence()
+   M + AudioSource get_phoneRing()
+   M +  set_phoneRing()
+   M + GameObject get_phoneCall_characterPlayerMessages()
+   M +  set_phoneCall_characterPlayerMessages()
+   M + GameObject get_phoneCall_bettingActionChoice()
+   M +  set_phoneCall_bettingActionChoice()
+   M + Text get_phoneCall_playerChatText()
+   M +  set_phoneCall_playerChatText()
+   M + Text get_phoneCall_aiChatText()
+   M +  set_phoneCall_aiChatText()
+   M + CanvasGroup get_phoneCall_playerChatTextALPHA()
+   M +  set_phoneCall_playerChatTextALPHA()
+   M + CanvasGroup get_phoneCall_aiChatTextALPHA()
+   M +  set_phoneCall_aiChatTextALPHA()
+   M +  get_phoneCall_waitForChatMessage()
+   M +  set_phoneCall_waitForChatMessage()
+   M + CanvasGroup get_phoneCall_ActionsALPHA()
+   M +  set_phoneCall_ActionsALPHA()
+   M +  get_phoneCall_debtMoneyOffer()
+   M +  set_phoneCall_debtMoneyOffer()
+   M +  get_phoneCall_bettingPrelimOffer()
+   M +  set_phoneCall_bettingPrelimOffer()
+   M +  get_phoneCall_bettingPrelimAssign()
+   M +  set_phoneCall_bettingPrelimAssign()
+   M +  get_phoneCall_bettingOfferFadeSpeed()
+   M +  set_phoneCall_bettingOfferFadeSpeed()
+   M + CanvasGroup get_phoneCall_bettingAcceptOffer()
+   M +  set_phoneCall_bettingAcceptOffer()
+   M +  get_phoneCall_bettingFadeAccept()
+   M +  set_phoneCall_bettingFadeAccept()
+   M + CanvasGroup get_phoneCall_bettingMakeOffer()
+   M +  set_phoneCall_bettingMakeOffer()
+   M +  get_phoneCall_bettingFadeOffer()
+   M +  set_phoneCall_bettingFadeOffer()
+   M + Text get_phoneCall_bettingMakeOfferText()
+   M +  set_phoneCall_bettingMakeOfferText()
+   M +  get_phoneCall_bettingOffer()
+   M +  set_phoneCall_bettingOffer()
+   M +  get_phoneCall_bettingPlayerOfferMax()
+   M +  set_phoneCall_bettingPlayerOfferMax()
+   M +  get_phoneCall_bettingPlayerOfferMin()
+   M +  set_phoneCall_bettingPlayerOfferMin()
+   M +  get_phoneCall_bettingOfferJump()
+   M +  set_phoneCall_bettingOfferJump()
+   M +  get_phoneCall_bettingMessageCount()
+   M +  set_phoneCall_bettingMessageCount()
+   M + car_AIRacer get_phoneCall_aiRacer()
+   M +  set_phoneCall_aiRacer()
+   M + CanvasGroup get_phoneCall_bettingChooseRace()
+   M +  set_phoneCall_bettingChooseRace()
+   M + GameObject get_phoneCall_bettingChooseRace_right()
+   M +  set_phoneCall_bettingChooseRace_right()
+   M + GameObject get_phoneCall_bettingChooseRace_left()
+   M +  set_phoneCall_bettingChooseRace_left()
+   M + Text get_phoneCall_bettingChooseRace_raceName()
+   M +  set_phoneCall_bettingChooseRace_raceName()
+   M + character_carPrefab get_phoneCall_activeCaller()
+   M +  set_phoneCall_activeCaller()
+   M + meetSpot get_current_meetSpot()
+   M +  set_current_meetSpot()
+   M +  get_phoneCall_stressTimerVib()
+   M +  set_phoneCall_stressTimerVib()
+   M +  get_phoneCall_StressTimer()
+   M +  set_phoneCall_StressTimer()
+   M +  get_phoneCall_StressShakeMagnitude()
+   M +  set_phoneCall_StressShakeMagnitude()
+   M + RectTransform get_phoneCall_StressBar()
+   M +  set_phoneCall_StressBar()
+   M +  get_phoneCall_StressShakes()
+   M +  set_phoneCall_StressShakes()
+   M + Scrollbar get_phoneCall_textScroll()
+   M +  set_phoneCall_textScroll()
+   M + AudioSource get_ui_moneyRepSounds()
+   M +  set_ui_moneyRepSounds()
+   M + AudioClip get_ui_moneyRepClip()
+   M +  set_ui_moneyRepClip()
+   M + RenderTexture get_race_GPS_RT()
+   M +  set_race_GPS_RT()
+   M + GameObject get_race_rearView_mirror()
+   M +  set_race_rearView_mirror()
+   M + Text get_race_raceTime()
+   M +  set_race_raceTime()
+   M + Text get_race_playerPosition()
+   M +  set_race_playerPosition()
+   M + Text get_race_opponentCount()
+   M +  set_race_opponentCount()
+   M + RectTransform get_race_opponentSignalParent()
+   M +  set_race_opponentSignalParent()
+   M + Text get_race_opponentName()
+   M +  set_race_opponentName()
+   M +  get_race_opponentSignals()
+   M +  set_race_opponentSignals()
+   M + Text get_race_opponentDistance()
+   M +  set_race_opponentDistance()
+   M + CanvasGroup get_race_opponentConnectionLost()
+   M +  set_race_opponentConnectionLost()
+   M +  get_currentlyFading()
+   M +  set_currentlyFading()
+   M + CanvasGroup get_race_UICanvasGroup()
+   M +  set_race_UICanvasGroup()
+   M + Text get_race_racerHasFinished()
+   M +  set_race_racerHasFinished()
+   M + CanvasGroup get_race_racerHasFinished_CG()
+   M +  set_race_racerHasFinished_CG()
+   M + RectTransform get_race_winRaceWon()
+   M +  set_race_winRaceWon()
+   M + AnimationCurve get_race_winRaceWonCurveAlpha()
+   M +  set_race_winRaceWonCurveAlpha()
+   M + AnimationCurve get_race_winRaceWonCurveMovement()
+   M +  set_race_winRaceWonCurveMovement()
+   M + CanvasGroup get_race_endCardRaceResults()
+   M +  set_race_endCardRaceResults()
+   M +  get_carMenu_active()
+   M +  set_carMenu_active()
+   M + CanvasGroup get_carMenu_CA()
+   M +  set_carMenu_CA()
+   M +  get_carMenu_alpha()
+   M +  set_carMenu_alpha()
+   M + CanvasGroup get_carMenu_UP()
+   M +  set_carMenu_UP()
+   M + Text get_carMenu_UP_text()
+   M +  set_carMenu_UP_text()
+   M + CanvasGroup get_carMenu_RIGHT()
+   M +  set_carMenu_RIGHT()
+   M + Text get_carMenu_RIGHT_text()
+   M +  set_carMenu_RIGHT_text()
+   M + CanvasGroup get_carMenu_LEFT()
+   M +  set_carMenu_LEFT()
+   M + Text get_carMenu_LEFT_text()
+   M +  set_carMenu_LEFT_text()
+   M +  get_carMenuOpen_timeCache()
+   M +  set_carMenuOpen_timeCache()
+   M +  get_gpsOverview_active()
+   M +  set_gpsOverview_active()
+   M + CanvasGroup get_gpsOverview_CA()
+   M +  set_gpsOverview_CA()
+   M + gpsOverhead_cam get_gpsOverview_rigPREFAB()
+   M +  set_gpsOverview_rigPREFAB()
+   M + gpsOverhead_cam get_gpsOverview_rig()
+   M +  set_gpsOverview_rig()
+   M +  get_gpsOverview_rigHeight()
+   M +  set_gpsOverview_rigHeight()
+   M + Text get_gpsOverview_speedText_1()
+   M +  set_gpsOverview_speedText_1()
+   M + Text get_gpsOverview_speedText_2()
+   M +  set_gpsOverview_speedText_2()
+   M +  get_gpsOverview_zoomLevel()
+   M +  set_gpsOverview_zoomLevel()
+   M + GameObject get_camera_flash()
+   M +  set_camera_flash()
+   M + RectTransform get_letterboxing_top()
+   M +  set_letterboxing_top()
+   M + RectTransform get_letterboxing_bottom()
+   M +  set_letterboxing_bottom()
+   M + GameObject get_cinematic_letterboxing()
+   M +  set_cinematic_letterboxing()
+   M +  get_moneyAdd_Speed()
+   M +  set_moneyAdd_Speed()
+   M + AnimationCurve get_moneyAdd_SpeedCurve()
+   M +  set_moneyAdd_SpeedCurve()
+   M +  get_playerId()
+   M +  set_playerId()
+   M + Player get_player()
+   M +  set_player()
+   M + RCC_CarControllerV3 get_playerCar()
+   M +  set_playerCar()
+   M + CarData get_carData()
+   M +  set_carData()
+   M + IndicatorsOn get_indicators()
+   M +  set_indicators()
+   M +  get_engineStateCache()
+   M +  set_engineStateCache()
+   M +  get_overwriteAnim()
+   M +  set_overwriteAnim()
+   M +  get_startUpAnim_timer()
+   M +  set_startUpAnim_timer()
+   M + CanvasGroup get_UI_inputHintCA()
+   M +  set_UI_inputHintCA()
+   M + Text get_UI_inputHint()
+   M +  set_UI_inputHint()
+   M +  get_UI_hintReset()
+   M +  set_UI_hintReset()
+   M + CanvasGroup get_UI_cantPauseCA()
+   M +  set_UI_cantPauseCA()
+   M +  get_cantPauseNow_inProgress()
+   M +  set_cantPauseNow_inProgress()
+   M +  get_ui_showWarning()
+   M +  set_ui_showWarning()
+   M + GameObject get_UI_WARNING()
+   M +  set_UI_WARNING()
+   M + GameObject get_UI_SYMPTOMS()
+   M +  set_UI_SYMPTOMS()
+   M + Text get_ui_warningText()
+   M +  set_ui_warningText()
+   M + Text get_ui_symptomsText()
+   M +  set_ui_symptomsText()
+   M + CanvasGroup get_ui_symptomsTextCA()
+   M +  set_ui_symptomsTextCA()
+   M + scrollParent get_UI_UPDATELOG()
+   M +  set_UI_UPDATELOG()
+   M + CanvasScaler get_canvasScaler()
+   M +  set_canvasScaler()
+   M +  get_garage_textEdgeCase()
+   M +  set_garage_textEdgeCase()
+   M +  get_nowPlayingScrollTarget()
+   M +  set_nowPlayingScrollTarget()
+   M +  get_showMoney()
+   M +  set_showMoney()
+   M +  get_lightMulti()
+   M +  set_lightMulti()
+   M +  get_phoneCall_stressTimer_canVibNow()
+   M +  set_phoneCall_stressTimer_canVibNow()
+   M + RaceChallenge get_raceChallenge()
+   M +  set_raceChallenge()
+   M + List`1 get_player_bannedCrews()
+   M +  set_player_bannedCrews()
+   M + raceSpot get_chooseRace_currentRace()
+   M +  set_chooseRace_currentRace()
+   M +  get_chooseRace_index()
+   M +  set_chooseRace_index()
+   M +  get_chooseRace_uiTimer()
+   M +  set_chooseRace_uiTimer()
+   M +  get_chooseRace_uiScrollAmount()
+   M +  set_chooseRace_uiScrollAmount()
+   M + AudioSource get_phoneCall_lineStatic()
+   M +  set_phoneCall_lineStatic()
+   M + AudioClip get_phoneCall_lineStaticClip()
+   M +  set_phoneCall_lineStaticClip()
+   M + AudioSource get_phoneCall_voice()
+   M +  set_phoneCall_voice()
+   M + AudioClip get_phoneCall_voiceMale()
+   M +  set_phoneCall_voiceMale()
+   M +  get_phoneCallAnim_inProgress()
+   M +  set_phoneCallAnim_inProgress()
+   M +  get_race_playerWasChallenged()
+   M +  set_race_playerWasChallenged()
+   M +  get_ui_genericAlpha_cache()
+   M +  set_ui_genericAlpha_cache()
+   M + Betting_ActionStageType get_Betting_actionStage()
+   M +  set_Betting_actionStage()
+   M +  get_ai_hasOfferedPlayer()
+   M +  set_ai_hasOfferedPlayer()
+   M +  get_glitchAnim_random()
+   M +  set_glitchAnim_random()
+   M +  get_glitchAnim_timer()
+   M +  set_glitchAnim_timer()
+   M +  get_glitchAnim_timerSpeed()
+   M +  set_glitchAnim_timerSpeed()
+   M + Material get_glitchAnim_material()
+   M +  set_glitchAnim_material()
+   M +  get_glitchAnim_fade()
+   M +  set_glitchAnim_fade()
+   M +  get_glitchAnim_fadeEnd()
+   M +  set_glitchAnim_fadeEnd()
+   M + GlitchAnimMode get_glitchAnimMode()
+   M +  set_glitchAnimMode()
+   M + AnimationCurve get_glitchFadeIn()
+   M +  set_glitchFadeIn()
+   M + RegionCollider_ID get_cache_regionID()
+   M +  set_cache_regionID()
+   M +  get_nowPlayingScrollAmount()
+   M +  set_nowPlayingScrollAmount()
+   M +  get_loadingScreenScroll()
+   M +  set_loadingScreenScroll()
+   M +  get_loadingScreenAnim()
+   M +  set_loadingScreenAnim()
+   M +  get_loadingVideos_all()
+   M +  set_loadingVideos_all()
+   M + Text get_loadingVideo_clipSource()
+   M +  set_loadingVideo_clipSource()
+   M +  get_loading_loadingVideo()
+   M +  set_loading_loadingVideo()
+   M +  get_loadingScreen_2_finalFade()
+   M +  set_loadingScreen_2_finalFade()
+   M +  get_twelve_hoursRemaining()
+   M +  set_twelve_hoursRemaining()
+   M +  get_six_hoursRemaining()
+   M +  set_six_hoursRemaining()
+   M +  get_one_hoursRemaining()
+   M +  set_one_hoursRemaining()
+   M +  get_loading_loadingFullyOver()
+   M +  set_loading_loadingFullyOver()
+   M + AudioSource get_vhsNoise()
+   M +  set_vhsNoise()
+   M +  get_crashEffectsTimer()
+   M +  set_crashEffectsTimer()
+   M +  get_crashIntensity_anim()
+   M +  set_crashIntensity_anim()
+   M + postVHSPro get_crash_vhsEffects()
+   M +  set_crash_vhsEffects()
+   M +  get_crashIntensity_max()
+   M +  set_crashIntensity_max()
+   M +  get_controllerVib()
+   M +  set_controllerVib()
+   M +  get_crash_controller_vib_playing()
+   M +  set_crash_controller_vib_playing()
+   M +  get_outOfBounds_vhs()
+   M +  set_outOfBounds_vhs()
+   M + RectTransform get_moneyRep_rectTrans()
+   M +  set_moneyRep_rectTrans()
+   M +  get_endOfRace_anim()
+   M +  set_endOfRace_anim()
+   M + GameObject get_ui_warningOutOfFuel()
+   M +  set_ui_warningOutOfFuel()
+   M +  get_warning_waitForInput()
+   M +  set_warning_waitForInput()
+   M + sendWarning_hintType get_current_warningType()
+   M +  set_current_warningType()
+   M +  get_symptomsEffects()
+   M +  set_symptomsEffects()
+   M +  get_symptomsVhs_effects()
+   M +  set_symptomsVhs_effects()
+   M + AudioSource get_symptomsStatic()
+   M +  set_symptomsStatic()
+   M + AudioClip get_symptomsStatic_clip()
+   M +  set_symptomsStatic_clip()
+
