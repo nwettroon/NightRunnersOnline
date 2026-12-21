@@ -3,24 +3,38 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using NightRunnersOnline.Core;
 using UnityEngine;
 
 namespace NightRunnersOnline.Game
 {
+    public struct OwnedPartCloneSpec
+    {
+        public int PartIndex;
+        public byte PartType;
+        public byte ChassisType;
+    }
+
     public class CarSaveBlob
     {
         public uint Hash;
         public int ModelType;
+        public bool HasEngineEntry;
+        public int EngineType;
+        public float EngineHealth;
+        public readonly List<OwnedPartCloneSpec> OwnedParts = new();
         public readonly List<(string KeyTemplate, string RawJson)> Entries = new();
     }
 
     /// <summary>
-    /// Full 1:1 car ES3 save cloning system.
-    /// Exports every ES3 key belonging to the player's currently driven car, remaps saveID to "{ID}",
-    /// GZip-compresses it (~2–6 KB), and injects it under an isolated temporary saveID on the receiver
-    /// so CarParent.OwnedCarSpawn builds the exact pixel-identical car (doors, trunk glass, interior,
-    /// engine, bodykits, stance, rims, paint, plate, subparts, everything!).
+    /// Full 1:1 car ES3 save cloning system powered by native EasySave3 (ES3File) API:
+    /// - Automatically handles AES encryption, GZip compression, and File/Cache locations.
+    /// - Exports every ES3 key belonging to the player's currently driven car + matching GodConstant
+    ///   allOwnedCars / allOwnedEngines / ownedParts metadata.
+    /// - Receiver injects remapped keys under TempSaveId (987654) via ES3File.cache (never touching
+    ///   or re-parsing any of the receiver's own keys!), spawns via CarParent.OwnedCarSpawn, and
+    ///   immediately deletes all temp keys & metadata.
     /// </summary>
     public static class CarSaveSync
     {
@@ -58,6 +72,48 @@ namespace NightRunnersOnline.Game
             return h == 0 ? 1u : h;
         }
 
+        private static ES3File OpenDefaultEs3File(out bool isCacheLocation)
+        {
+            isCacheLocation = false;
+            try
+            {
+                var def = ES3Settings.defaultSettings;
+                if (def != null && def.location == ES3.Location.Cache)
+                {
+                    isCacheLocation = true;
+                    return ES3File.GetOrCreateCachedFile(def);
+                }
+            }
+            catch { }
+            return new ES3File(true);
+        }
+
+        private static string ReadDecryptedSaveJson()
+        {
+            // 1. Native ES3File: ALWAYS decrypts AES & decompresses GZip and outputs clean JSON!
+            try
+            {
+                var f = OpenDefaultEs3File(out _);
+                if (f != null)
+                {
+                    string s = f.LoadRawString(ES3Settings.unencryptedUncompressedSettings);
+                    if (!string.IsNullOrEmpty(s) && s.TrimStart().StartsWith("{", StringComparison.Ordinal))
+                        return s;
+                }
+            }
+            catch (Exception e) { Session.Log?.LogWarning("CarSaveSync ES3File read: " + e.Message); }
+
+            // 2. Fallback: ES3.LoadRawString()
+            try
+            {
+                string s = ES3.LoadRawString();
+                if (!string.IsNullOrEmpty(s) && s.TrimStart().StartsWith("{", StringComparison.Ordinal))
+                    return s;
+            }
+            catch { }
+            return null;
+        }
+
         private static void SkipWs(string s, ref int i)
         {
             while (i < s.Length)
@@ -68,10 +124,8 @@ namespace NightRunnersOnline.Game
             }
         }
 
-        private static string ReadJsonStringToken(string s, ref int i, out int startIdx, out int endIdx)
+        private static string ReadJsonStringToken(string s, ref int i)
         {
-            startIdx = i;
-            endIdx = i;
             if (i >= s.Length || s[i] != '"') return null;
             i++;
             var sb = new StringBuilder();
@@ -96,7 +150,6 @@ namespace NightRunnersOnline.Game
                 }
                 else if (c == '"')
                 {
-                    endIdx = i;
                     return sb.ToString();
                 }
                 else
@@ -104,7 +157,6 @@ namespace NightRunnersOnline.Game
                     sb.Append(c);
                 }
             }
-            endIdx = i;
             return null;
         }
 
@@ -150,7 +202,6 @@ namespace NightRunnersOnline.Game
                 }
                 return s.Length;
             }
-            // number / bool / null
             while (i < s.Length)
             {
                 char c = s[i];
@@ -177,7 +228,7 @@ namespace NightRunnersOnline.Game
                 if (json[i] == ',') { i++; continue; }
                 if (json[i] != '"') break;
 
-                string key = ReadJsonStringToken(json, ref i, out _, out _);
+                string key = ReadJsonStringToken(json, ref i);
                 if (key == null) break;
 
                 SkipWs(json, ref i);
@@ -225,7 +276,6 @@ namespace NightRunnersOnline.Game
                 if (lower.StartsWith(GlobalKeyExcludes[i], StringComparison.Ordinal))
                     return false;
             }
-            // Never accidentally export our own temporary key
             if (key.Contains(TempSaveId.ToString(), StringComparison.Ordinal))
                 return false;
 
@@ -239,7 +289,6 @@ namespace NightRunnersOnline.Game
                 if (!hasDomain) return false;
             }
 
-            // Replace every digit-bounded occurrence of idStr with "{ID}"
             var sb = new StringBuilder(key.Length + 8);
             int cur = 0;
             while (cur < key.Length)
@@ -290,24 +339,6 @@ namespace NightRunnersOnline.Game
             return sb.ToString();
         }
 
-        private static string StripKeysContaining(string json, string needle)
-        {
-            var entries = ParseTopLevelEntries(json);
-            if (entries.Count == 0) return json;
-            var sb = new StringBuilder(json.Length);
-            sb.Append('{');
-            bool first = true;
-            for (int i = 0; i < entries.Count; i++)
-            {
-                if (entries[i].Key.Contains(needle, StringComparison.Ordinal)) continue;
-                if (!first) sb.Append(',');
-                first = false;
-                sb.Append('"').Append(EscapeJsonString(entries[i].Key)).Append("\":").Append(entries[i].RawValue);
-            }
-            sb.Append('}');
-            return sb.ToString();
-        }
-
         public static bool ExportLocalCarSave(out byte[] gzippedPayload, out uint hash)
         {
             gzippedPayload = null;
@@ -347,12 +378,56 @@ namespace NightRunnersOnline.Game
                     catch { }
                 }
 
-                string rawJson = ES3.LoadRawString();
-                if (string.IsNullOrEmpty(rawJson)) return false;
-                string trimmed = rawJson.TrimStart();
-                if (!trimmed.StartsWith("{", StringComparison.Ordinal))
+                // Capture matching Engine_SaveElement from GodConstant.allOwnedEngines
+                bool hasEng = false;
+                int engType = 0;
+                float engHealth = 100f;
+                try
                 {
-                    Session.Log?.LogWarning("CarSaveSync: ES3 save file is not plain JSON (cannot clone raw keys).");
+                    if (god.allOwnedEngines != null)
+                    {
+                        for (int i = 0; i < god.allOwnedEngines.Count; i++)
+                        {
+                            var ee = god.allOwnedEngines[i];
+                            if (ee != null && ee.engine_carsaveID == saveId)
+                            {
+                                hasEng = true;
+                                engType = (int)ee.engineType;
+                                engHealth = ee.engine_health;
+                                break;
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                // Capture matching CarPart_SaveElement entries from GodConstant.ownedParts
+                var ownedParts = new List<OwnedPartCloneSpec>();
+                try
+                {
+                    if (god.ownedParts != null)
+                    {
+                        for (int i = 0; i < god.ownedParts.Count; i++)
+                        {
+                            var pe = god.ownedParts[i];
+                            if (pe != null && pe.car_saveID == saveId)
+                            {
+                                ownedParts.Add(new OwnedPartCloneSpec
+                                {
+                                    PartIndex = pe.partIndex,
+                                    PartType = (byte)pe.partType,
+                                    ChassisType = (byte)pe.chassisType
+                                });
+                            }
+                        }
+                    }
+                }
+                catch { }
+
+                string rawJson = ReadDecryptedSaveJson();
+                if (string.IsNullOrEmpty(rawJson))
+                {
+                    Session.Log?.LogWarning("CarSaveSync: could not read decrypted ES3 JSON.");
                     return false;
                 }
 
@@ -363,17 +438,30 @@ namespace NightRunnersOnline.Game
                     if (KeyMatchesSaveId(allEntries[i].Key, saveId, out string tpl))
                         matched.Add((tpl, allEntries[i].RawValue));
                 }
-                if (matched.Count < 3) return false;
+                if (matched.Count < 3)
+                {
+                    Session.Log?.LogWarning($"CarSaveSync: only {matched.Count} ES3 keys matched saveID={saveId} (totalKeys={allEntries.Count}).");
+                    return false;
+                }
 
-                // Deterministic serialization
                 matched.Sort((a, b) => string.CompareOrdinal(a.Template, b.Template));
                 byte[] rawBytes;
                 using (var ms = new MemoryStream(8192))
                 {
                     using (var w = new BinaryWriter(ms, Encoding.UTF8))
                     {
-                        w.Write((byte)1);
+                        w.Write((byte)2); // v2: includes allOwnedEngines + ownedParts metadata
                         w.Write(modelType);
+                        w.Write(hasEng);
+                        if (hasEng) { w.Write(engType); w.Write(engHealth); }
+                        ushort opCount = (ushort)Math.Min(ownedParts.Count, 256);
+                        w.Write(opCount);
+                        for (int i = 0; i < opCount; i++)
+                        {
+                            w.Write(ownedParts[i].PartIndex);
+                            w.Write(ownedParts[i].PartType);
+                            w.Write(ownedParts[i].ChassisType);
+                        }
                         ushort count = (ushort)Math.Min(matched.Count, 256);
                         w.Write(count);
                         for (int i = 0; i < count; i++)
@@ -404,7 +492,12 @@ namespace NightRunnersOnline.Game
                 if (hash != _lastLoggedExportHash)
                 {
                     _lastLoggedExportHash = hash;
-                    Session.Log?.LogInfo($"CarSaveSync exported saveID={saveId} model={modelType} keys={matched.Count} raw={rawBytes.Length}B gz={gz.Length}B hash={hash:X8}");
+                    var names = new List<string>(matched.Count);
+                    for (int i = 0; i < matched.Count; i++) names.Add(matched[i].Template);
+                    Session.Log?.LogInfo(
+                        $"CarSaveSync exported saveID={saveId} model={(car_carOrigin.ModelType)modelType} " +
+                        $"keys={matched.Count} eng={hasEng}({engType}) ownedParts={ownedParts.Count} " +
+                        $"raw={rawBytes.Length}B gz={gz.Length}B hash={hash:X8} [{string.Join(", ", names)}]");
                 }
                 return true;
             }
@@ -432,12 +525,31 @@ namespace NightRunnersOnline.Game
                 using var ms = new MemoryStream(rawBytes);
                 using var r = new BinaryReader(ms, Encoding.UTF8);
                 byte version = r.ReadByte();
-                if (version != 1) return null;
+                if (version != 1 && version != 2) return null;
                 var blob = new CarSaveBlob
                 {
                     Hash = Fnv1a(gzippedPayload),
                     ModelType = r.ReadInt32()
                 };
+                if (version >= 2)
+                {
+                    blob.HasEngineEntry = r.ReadBoolean();
+                    if (blob.HasEngineEntry)
+                    {
+                        blob.EngineType = r.ReadInt32();
+                        blob.EngineHealth = r.ReadSingle();
+                    }
+                    ushort opCount = r.ReadUInt16();
+                    for (int i = 0; i < opCount; i++)
+                    {
+                        blob.OwnedParts.Add(new OwnedPartCloneSpec
+                        {
+                            PartIndex = r.ReadInt32(),
+                            PartType = r.ReadByte(),
+                            ChassisType = r.ReadByte()
+                        });
+                    }
+                }
                 ushort count = r.ReadUInt16();
                 if (count == 0 || count > 256) return null;
                 for (int i = 0; i < count; i++)
@@ -465,50 +577,81 @@ namespace NightRunnersOnline.Game
             if (blob == null || blob.Entries.Count == 0) return false;
             try
             {
-                string curJson = ES3.LoadRawString();
-                if (string.IsNullOrEmpty(curJson)) return false;
-                string trimmed = curJson.Trim();
-                if (!trimmed.StartsWith("{", StringComparison.Ordinal) || !trimmed.EndsWith("}", StringComparison.Ordinal))
-                    return false;
-
                 string tempIdStr = TempSaveId.ToString();
-                string baseJson = StripKeysContaining(trimmed, tempIdStr).Trim();
-                if (!baseJson.StartsWith("{", StringComparison.Ordinal) || !baseJson.EndsWith("}", StringComparison.Ordinal))
-                    return false;
-
-                bool hasExisting = baseJson.Length > 2;
-                var sb = new StringBuilder(baseJson.Length + 8192);
-                sb.Append(baseJson, 0, baseJson.Length - 1);
+                var sb = new StringBuilder(8192);
+                sb.Append('{');
+                int added = 0;
                 for (int i = 0; i < blob.Entries.Count; i++)
                 {
                     string key = blob.Entries[i].KeyTemplate.Replace("{ID}", tempIdStr);
                     string val = blob.Entries[i].RawJson;
                     if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(val)) continue;
-                    if (hasExisting || i > 0) sb.Append(',');
+                    if (added > 0) sb.Append(',');
                     sb.Append('"').Append(EscapeJsonString(key)).Append("\":").Append(val);
                     injectedKeys.Add(key);
+                    added++;
                 }
                 sb.Append('}');
-                if (injectedKeys.Count == 0) return false;
+                if (added == 0) return false;
 
-                ES3.SaveRaw(sb.ToString());
+                // Parse temp-only JSON into native ES3Data entries using EasySave3's own parser,
+                // then copy into the live ES3File.cache and Sync() with the game's EXACT AES settings!
+                byte[] utf8 = Encoding.UTF8.GetBytes(sb.ToString());
+                var tempFile = new ES3File(new Il2CppStructArray<byte>(utf8), ES3Settings.unencryptedUncompressedSettings);
+                var dstFile = OpenDefaultEs3File(out bool isCacheLoc);
+                if (dstFile == null || dstFile.cache == null || tempFile.cache == null) return false;
 
-                var god = GodConstant.Instance;
-                if (god != null && god.allOwnedCars != null)
+                // Remove any stale 987654 keys from dstFile.cache first
+                RemoveTempKeysFromCache(dstFile, tempIdStr);
+
+                var tempKeys = tempFile.GetKeys();
+                if (tempKeys == null || tempKeys.Length == 0) return false;
+                for (int i = 0; i < tempKeys.Length; i++)
                 {
-                    // Remove any stale temp element first
-                    for (int i = god.allOwnedCars.Count - 1; i >= 0; i--)
+                    string k = tempKeys[i];
+                    if (string.IsNullOrEmpty(k)) continue;
+                    if (tempFile.cache.TryGetValue(k, out var data))
+                        dstFile.cache[k] = data;
+                }
+                if (!isCacheLoc) dstFile.Sync();
+
+                // Register temporary car, engine, and owned parts metadata in GodConstant
+                var god = GodConstant.Instance;
+                if (god != null)
+                {
+                    RemoveTempMetadataFromGod(god, null);
+                    if (god.allOwnedCars != null)
                     {
-                        var el = god.allOwnedCars[i];
-                        if (el != null && el.saveID == TempSaveId)
-                            god.allOwnedCars.RemoveAt(i);
+                        addedOwnedElem = new GodConstant.OwnedCar_SaveElement
+                        {
+                            modelType = (car_carOrigin.ModelType)blob.ModelType,
+                            saveID = TempSaveId
+                        };
+                        god.allOwnedCars.Add(addedOwnedElem);
                     }
-                    addedOwnedElem = new GodConstant.OwnedCar_SaveElement
+                    if (blob.HasEngineEntry && god.allOwnedEngines != null)
                     {
-                        modelType = (car_carOrigin.ModelType)blob.ModelType,
-                        saveID = TempSaveId
-                    };
-                    god.allOwnedCars.Add(addedOwnedElem);
+                        god.allOwnedEngines.Add(new GodConstant.Engine_SaveElement
+                        {
+                            engineType = (CarEngine.EngineType)blob.EngineType,
+                            engine_health = blob.EngineHealth,
+                            engine_carsaveID = TempSaveId
+                        });
+                    }
+                    if (blob.OwnedParts.Count > 0 && god.ownedParts != null)
+                    {
+                        for (int i = 0; i < blob.OwnedParts.Count; i++)
+                        {
+                            var p = blob.OwnedParts[i];
+                            god.ownedParts.Add(new GodConstant.CarPart_SaveElement
+                            {
+                                partIndex = p.PartIndex,
+                                partType = (CarPart.PartType)p.PartType,
+                                chassisType = (car_carOrigin.ChassisType)p.ChassisType,
+                                car_saveID = TempSaveId
+                            });
+                        }
+                    }
                 }
                 return true;
             }
@@ -521,12 +664,30 @@ namespace NightRunnersOnline.Game
             }
         }
 
-        public static void CleanupTempSave(List<string> injectedKeys, GodConstant.OwnedCar_SaveElement addedOwnedElem)
+        private static bool RemoveTempKeysFromCache(ES3File f, string tempIdStr)
         {
+            if (f == null || f.cache == null) return false;
+            var toDel = new List<string>();
+            var keys = f.GetKeys();
+            if (keys != null)
+            {
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    if (keys[i] != null && keys[i].Contains(tempIdStr, StringComparison.Ordinal))
+                        toDel.Add(keys[i]);
+                }
+            }
+            for (int i = 0; i < toDel.Count; i++)
+                f.DeleteKey(toDel[i]);
+            return toDel.Count > 0;
+        }
+
+        private static void RemoveTempMetadataFromGod(GodConstant god, GodConstant.OwnedCar_SaveElement addedOwnedElem)
+        {
+            if (god == null) return;
             try
             {
-                var god = GodConstant.Instance;
-                if (god != null && god.allOwnedCars != null)
+                if (god.allOwnedCars != null)
                 {
                     for (int i = god.allOwnedCars.Count - 1; i >= 0; i--)
                     {
@@ -537,27 +698,51 @@ namespace NightRunnersOnline.Game
                 }
             }
             catch { }
+            try
+            {
+                if (god.allOwnedEngines != null)
+                {
+                    for (int i = god.allOwnedEngines.Count - 1; i >= 0; i--)
+                    {
+                        var ee = god.allOwnedEngines[i];
+                        if (ee != null && ee.engine_carsaveID == TempSaveId)
+                            god.allOwnedEngines.RemoveAt(i);
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                if (god.ownedParts != null)
+                {
+                    for (int i = god.ownedParts.Count - 1; i >= 0; i--)
+                    {
+                        var pe = god.ownedParts[i];
+                        if (pe != null && pe.car_saveID == TempSaveId)
+                            god.ownedParts.RemoveAt(i);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static void CleanupTempSave(List<string> injectedKeys, GodConstant.OwnedCar_SaveElement addedOwnedElem)
+        {
+            RemoveTempMetadataFromGod(GodConstant.Instance, addedOwnedElem);
 
             string tempIdStr = TempSaveId.ToString();
             bool cleaned = false;
             try
             {
-                string curJson = ES3.LoadRawString();
-                if (!string.IsNullOrEmpty(curJson) && curJson.Contains(tempIdStr, StringComparison.Ordinal))
+                var f = OpenDefaultEs3File(out bool isCacheLoc);
+                if (f != null)
                 {
-                    string stripped = StripKeysContaining(curJson.Trim(), tempIdStr);
-                    if (stripped.StartsWith("{", StringComparison.Ordinal) && stripped.EndsWith("}", StringComparison.Ordinal))
-                    {
-                        ES3.SaveRaw(stripped);
-                        cleaned = true;
-                    }
-                }
-                else
-                {
+                    bool removedAny = RemoveTempKeysFromCache(f, tempIdStr);
+                    if (removedAny && !isCacheLoc) f.Sync();
                     cleaned = true;
                 }
             }
-            catch { }
+            catch (Exception e) { Session.Log?.LogWarning("CarSaveSync Cleanup ES3File: " + e.Message); }
 
             if (!cleaned && injectedKeys != null)
             {
@@ -572,23 +757,12 @@ namespace NightRunnersOnline.Game
         {
             try
             {
+                RemoveTempMetadataFromGod(GodConstant.Instance, null);
                 string tempIdStr = TempSaveId.ToString();
-                bool found = false;
-                var keys = ES3.GetKeys();
-                if (keys != null)
+                var f = OpenDefaultEs3File(out bool isCacheLoc);
+                if (f != null && RemoveTempKeysFromCache(f, tempIdStr))
                 {
-                    for (int i = 0; i < keys.Length; i++)
-                    {
-                        if (keys[i] != null && keys[i].Contains(tempIdStr, StringComparison.Ordinal))
-                        {
-                            found = true;
-                            break;
-                        }
-                    }
-                }
-                if (found)
-                {
-                    CleanupTempSave(null, null);
+                    if (!isCacheLoc) f.Sync();
                     Session.Log?.LogInfo("CarSaveSync: purged stale temp save keys.");
                 }
             }

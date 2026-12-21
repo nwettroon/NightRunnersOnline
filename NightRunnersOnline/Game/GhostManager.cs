@@ -556,7 +556,7 @@ namespace NightRunnersOnline.Game
                 ghost.LastEngineAudible = true;
                 ghost.SkidAudio = CreateSkidAudio(clone);
 
-                // Remote rear tire drift/burnout smoke + idle/rev exhaust smoke + local-space exact-tip boost flames!
+                // Remote rear tire drift/burnout smoke + idle/rev exhaust smoke + native game NOS_flame!
                 ghost.SmokeRL = CreateWheelSmoke(clone, "NRP_SmokeRL");
                 ghost.SmokeRR = CreateWheelSmoke(clone, "NRP_SmokeRR");
                 var tips = SecretBoost.FindExhaustTipsLocal(clone);
@@ -565,11 +565,7 @@ namespace NightRunnersOnline.Game
                 ghost.ExhaustLocalPos = tips[0];
                 ghost.ExhaustSmoke = CreateExhaustSmoke(clone, ghost.ExhaustLocalPos);
                 ghost.BoostFlames.Clear();
-                for (int i = 0; i < tips.Count; i++)
-                {
-                    var fps = SecretBoost.CreateFlameParticleSystem(clone, tips[i], $"NRP_GhostBoostFlame_{i}");
-                    if (fps != null) ghost.BoostFlames.Add(fps);
-                }
+                SecretBoost.CloneNativeNosFlames(clone, ghost.BoostFlames, null, fallbackToLocalCar: true);
                 ghost.BoostFlame = ghost.BoostFlames.Count > 0 ? ghost.BoostFlames[0] : null;
 
                 // 3D spatial JDM horn + compact amber turn-signal lights

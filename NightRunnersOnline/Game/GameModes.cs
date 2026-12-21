@@ -544,9 +544,12 @@ namespace NightRunnersOnline.Game
                         Session.Say($"Group Race invite! ¥{GroupInviteWager:N0}", 6f);
                         break;
                     case FeatureOp.GroupRaceJoin:
-                        _groupJoined.Add(fromGuid);
-                        string jn = Session.Players.TryGetValue(fromGuid, out var jpi) ? jpi.Name : "Player";
-                        Session.Say($"{jn} joined Group Race ({_groupJoined.Count} ready)!", 4f);
+                        {
+                            string rid = r.ReadString();
+                            byte acc = r.ReadByte();
+                            byte tot = r.ReadByte();
+                            RaceManager.OnGroupLobbyStatus(rid, acc, tot);
+                        }
                         break;
                     case FeatureOp.GroupRaceStart:
                         GroupInviteActive = false;

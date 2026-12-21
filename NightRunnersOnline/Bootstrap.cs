@@ -235,6 +235,12 @@ namespace NightRunnersOnline
                     {
                         string raw = car.gameObject.name;
                         Session.Log.LogInfo("اسم سيارتي: " + raw + " -> " + (CarCatalog.Resolve(raw) ?? "؟"));
+                        // Warm-export local car ES3 save once on car enter (cached for instant send when joining!)
+                        if (CarSaveSync.ExportLocalCarSave(out byte[] gz, out uint sh) && gz != null && gz.Length > 0)
+                        {
+                            _cachedCarSaveGzip = gz;
+                            _cachedCarSaveHash = sh;
+                        }
                     }
                     Session.Log.LogInfo(LocalCar.DebugOriginSummary());
                 }
@@ -376,6 +382,7 @@ namespace NightRunnersOnline
             }
         }
 
+        [Il2CppInterop.Runtime.Attributes.HideFromIl2Cpp]
         private void QueueCarSaveSend(byte[] gz, uint hash)
         {
             if (gz == null || gz.Length == 0 || hash == 0) return;

@@ -67,11 +67,9 @@ namespace NightRunnersOnline.Game
         private static float _origStaticTorque;
         private static float _origCdMaxSpeed;
 
-        // Flame visuals
+        // Flame visuals (cloned directly from the car's own native RCC_Exhaust.NOS_flame!)
+        private static readonly List<GameObject> _localFlameRoots = new();
         private static readonly List<ParticleSystem> _localFlames = new();
-        private static readonly List<RCC_Exhaust> _localExhausts = new();
-        private static Texture2D _flameTex;
-        private static Material _flameMat;
 
         public static bool IsActive => _boostRemaining > 0f;
 
@@ -368,64 +366,24 @@ namespace NightRunnersOnline.Game
             StopAndDestroyLocalFlames();
             if (!LocalCar.Alive(car)) return;
 
-            try
+            CloneNativeNosFlames(car.gameObject, _localFlames, _localFlameRoots, fallbackToLocalCar: false);
+            for (int i = 0; i < _localFlames.Count; i++)
             {
-                var exs = car.GetComponentsInChildren<RCC_Exhaust>(true);
-                if (exs != null && exs.Length > 0)
-                {
-                    for (int i = 0; i < exs.Length; i++)
-                    {
-                        var ex = exs[i];
-                        if (ex == null || !LocalCar.Alive(ex)) continue;
-                        _localExhausts.Add(ex);
-                        try
-                        {
-                            if (ex.flame != null)
-                            {
-                                var em = ex.flame.emission;
-                                em.enabled = true;
-                                ex.flame.Play();
-                            }
-                            if (ex.NOS_flame != null)
-                            {
-                                var em = ex.NOS_flame.emission;
-                                em.enabled = true;
-                                ex.NOS_flame.Play();
-                            }
-                        }
-                        catch { }
-                    }
-                }
-            }
-            catch { }
-
-            var tips = FindExhaustTipsLocal(car.gameObject);
-            for (int i = 0; i < tips.Count; i++)
-            {
-                var ps = CreateFlameParticleSystem(car.gameObject, tips[i], $"NRP_BoostFlame_{i}");
-                if (ps != null)
+                var ps = _localFlames[i];
+                if (!LocalCar.Alive(ps)) continue;
+                try
                 {
                     var em = ps.emission;
                     em.enabled = true;
-                    ps.Play();
-                    _localFlames.Add(ps);
+                    ps.Play(true);
                 }
+                catch { }
             }
+            Session.Log?.LogInfo($"SecretBoost: started {_localFlames.Count} native NOS_flame system(s).");
         }
 
         private static void KeepFlamesPlaying()
         {
-            for (int i = 0; i < _localExhausts.Count; i++)
-            {
-                var ex = _localExhausts[i];
-                if (!LocalCar.Alive(ex)) continue;
-                try
-                {
-                    if (ex.flame != null && !ex.flame.isPlaying) ex.flame.Play();
-                    if (ex.NOS_flame != null && !ex.NOS_flame.isPlaying) ex.NOS_flame.Play();
-                }
-                catch { }
-            }
             for (int i = 0; i < _localFlames.Count; i++)
             {
                 var ps = _localFlames[i];
@@ -434,7 +392,7 @@ namespace NightRunnersOnline.Game
                 {
                     var em = ps.emission;
                     if (!em.enabled) em.enabled = true;
-                    if (!ps.isPlaying) ps.Play();
+                    if (!ps.isPlaying) ps.Play(true);
                 }
                 catch { }
             }
@@ -442,35 +400,185 @@ namespace NightRunnersOnline.Game
 
         private static void StopAndDestroyLocalFlames()
         {
-            for (int i = 0; i < _localExhausts.Count; i++)
-            {
-                var ex = _localExhausts[i];
-                if (!LocalCar.Alive(ex)) continue;
-                try
-                {
-                    if (ex.flame != null) ex.flame.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-                    if (ex.NOS_flame != null) ex.NOS_flame.Stop(false, ParticleSystemStopBehavior.StopEmitting);
-                }
-                catch { }
-            }
-            _localExhausts.Clear();
-
             for (int i = 0; i < _localFlames.Count; i++)
             {
                 var ps = _localFlames[i];
                 if (!LocalCar.Alive(ps)) continue;
-                try { UnityEngine.Object.Destroy(ps.gameObject); } catch { }
+                try
+                {
+                    var em = ps.emission;
+                    em.enabled = false;
+                    ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+                catch { }
             }
             _localFlames.Clear();
+
+            for (int i = 0; i < _localFlameRoots.Count; i++)
+            {
+                var go = _localFlameRoots[i];
+                if (!LocalCar.Alive(go)) continue;
+                try { UnityEngine.Object.Destroy(go); } catch { }
+            }
+            _localFlameRoots.Clear();
+        }
+
+        private static List<RCC_Exhaust> CollectExhausts(GameObject carRoot)
+        {
+            var list = new List<RCC_Exhaust>(4);
+            var seen = new HashSet<IntPtr>();
+            if (carRoot == null) return list;
+            try
+            {
+                var custom = carRoot.GetComponent<CarLocalCustom>();
+                if (custom?.exhaustParticles != null)
+                {
+                    for (int i = 0; i < custom.exhaustParticles.Count; i++)
+                    {
+                        var ex = custom.exhaustParticles[i];
+                        if (LocalCar.Alive(ex) && seen.Add(ex.Pointer))
+                            list.Add(ex);
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                var all = carRoot.GetComponentsInChildren<RCC_Exhaust>(true);
+                if (all != null)
+                {
+                    for (int i = 0; i < all.Length; i++)
+                    {
+                        var ex = all[i];
+                        if (LocalCar.Alive(ex) && seen.Add(ex.Pointer))
+                            list.Add(ex);
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        private static ParticleSystem PickNativeFlameTemplate(RCC_Exhaust ex)
+        {
+            if (!LocalCar.Alive(ex)) return null;
+            try { if (LocalCar.Alive(ex.NOS_flame)) return ex.NOS_flame; } catch { }
+            try { if (LocalCar.Alive(ex.flame)) return ex.flame; } catch { }
+            return null;
+        }
+
+        private static void PrepareClonedFlameObject(GameObject clone, List<ParticleSystem> outFlames)
+        {
+            if (clone == null) return;
+            clone.name = "NRP_NativeNosFlame";
+            clone.SetActive(true);
+            try
+            {
+                var exs = clone.GetComponentsInChildren<RCC_Exhaust>(true);
+                if (exs != null)
+                    for (int i = 0; i < exs.Length; i++)
+                        if (exs[i] != null) UnityEngine.Object.Destroy(exs[i]);
+            }
+            catch { }
+            try
+            {
+                var flares = clone.GetComponentsInChildren<LensFlare>(true);
+                if (flares != null)
+                    for (int i = 0; i < flares.Length; i++)
+                        if (flares[i] != null) flares[i].enabled = false;
+            }
+            catch { }
+            try
+            {
+                var pss = clone.GetComponentsInChildren<ParticleSystem>(true);
+                if (pss != null)
+                {
+                    for (int i = 0; i < pss.Length; i++)
+                    {
+                        var ps = pss[i];
+                        if (!LocalCar.Alive(ps)) continue;
+                        if (ps.gameObject != null && !ps.gameObject.activeSelf) ps.gameObject.SetActive(true);
+                        var main = ps.main;
+                        main.loop = true;
+                        main.playOnAwake = false;
+                        var em = ps.emission;
+                        em.enabled = false;
+                        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        outFlames.Add(ps);
+                    }
+                }
+            }
+            catch { }
+        }
+
+        /// <summary>
+        /// Clones the car's own built-in game NOS_flame (or flame) ParticleSystem(s) directly at their exact
+        /// transform, rotation, scale, shader, and gradient — zero fake orbs and exact exhaust-tip placement!
+        /// </summary>
+        public static void CloneNativeNosFlames(
+            GameObject carRoot,
+            List<ParticleSystem> outFlames,
+            List<GameObject> outRoots = null,
+            bool fallbackToLocalCar = true)
+        {
+            if (carRoot == null || outFlames == null) return;
+            try
+            {
+                var exs = CollectExhausts(carRoot);
+                var usedTemplates = new HashSet<IntPtr>();
+                for (int i = 0; i < exs.Count; i++)
+                {
+                    var tpl = PickNativeFlameTemplate(exs[i]);
+                    if (tpl == null || !usedTemplates.Add(tpl.Pointer)) continue;
+                    var parent = tpl.transform.parent != null ? tpl.transform.parent : carRoot.transform;
+                    var clone = UnityEngine.Object.Instantiate(tpl.gameObject, parent, false);
+                    clone.transform.localPosition = tpl.transform.localPosition;
+                    clone.transform.localRotation = tpl.transform.localRotation;
+                    clone.transform.localScale = tpl.transform.localScale;
+                    PrepareClonedFlameObject(clone, outFlames);
+                    outRoots?.Add(clone);
+                }
+
+                // If a ghost/fallback car has no RCC_Exhaust NOS_flame yet, clone the local car's native NOS_flame
+                // onto this car's exact exhaust tip(s) so it still looks 100% native!
+                if (outFlames.Count == 0 && fallbackToLocalCar)
+                {
+                    var localCar = LocalCar.Car;
+                    if (LocalCar.Alive(localCar))
+                    {
+                        ParticleSystem localTpl = null;
+                        var localExs = CollectExhausts(localCar.gameObject);
+                        for (int i = 0; i < localExs.Count; i++)
+                        {
+                            localTpl = PickNativeFlameTemplate(localExs[i]);
+                            if (localTpl != null) break;
+                        }
+                        if (localTpl != null)
+                        {
+                            var tips = FindExhaustTipsLocal(carRoot);
+                            for (int i = 0; i < tips.Count; i++)
+                            {
+                                var clone = UnityEngine.Object.Instantiate(localTpl.gameObject, carRoot.transform, false);
+                                clone.transform.localPosition = tips[i];
+                                clone.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                                clone.transform.localScale = localTpl.transform.localScale;
+                                PrepareClonedFlameObject(clone, outFlames);
+                                outRoots?.Add(clone);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception e) { Session.Log?.LogWarning("CloneNativeNosFlames: " + e.Message); }
         }
 
         private static void AddUniqueTip(List<Vector3> tips, Vector3 lp)
         {
-            if (lp.z >= -0.8f || lp.z <= -3.5f || lp.y <= 0.02f || lp.y >= 0.60f || Mathf.Abs(lp.x) > 1.25f)
+            if (lp.z >= -0.8f || lp.z <= -3.5f || lp.y <= 0.02f || lp.y >= 0.55f || Mathf.Abs(lp.x) > 1.25f)
                 return;
             for (int i = 0; i < tips.Count; i++)
             {
-                if ((tips[i] - lp).sqrMagnitude < 0.01f) return; // dedupe within 0.10m
+                if ((tips[i] - lp).sqrMagnitude < 0.01f) return;
             }
             tips.Add(lp);
         }
@@ -480,47 +588,29 @@ namespace NightRunnersOnline.Game
             var tips = new List<Vector3>(2);
             if (carRoot == null)
             {
-                tips.Add(new Vector3(-0.46f, 0.24f, -2.20f));
+                tips.Add(new Vector3(-0.46f, 0.22f, -2.20f));
                 return tips;
             }
             var rootTr = carRoot.transform;
 
-            // 1. CarLocalCustom.exhaustParticles (exact RCC_Exhaust list)
+            // 1. Prefer the actual NOS_flame / flame / smoke child particle transforms on RCC_Exhaust (exact pipe tips!)
             try
             {
-                var custom = carRoot.GetComponent<CarLocalCustom>();
-                if (custom?.exhaustParticles != null)
+                var exs = CollectExhausts(carRoot);
+                for (int i = 0; i < exs.Count; i++)
                 {
-                    for (int i = 0; i < custom.exhaustParticles.Count; i++)
-                    {
-                        var ex = custom.exhaustParticles[i];
-                        if (ex != null && ex.transform != null)
-                            AddUniqueTip(tips, rootTr.InverseTransformPoint(ex.transform.position));
-                    }
+                    var ex = exs[i];
+                    Transform t = null;
+                    try { if (LocalCar.Alive(ex.NOS_flame)) t = ex.NOS_flame.transform; } catch { }
+                    if (t == null) try { if (LocalCar.Alive(ex.flame)) t = ex.flame.transform; } catch { }
+                    if (t == null) try { if (LocalCar.Alive(ex.smoke)) t = ex.smoke.transform; } catch { }
+                    if (t == null) t = ex.transform;
+                    if (t != null) AddUniqueTip(tips, rootTr.InverseTransformPoint(t.position));
                 }
             }
             catch { }
 
-            // 2. Any RCC_Exhaust component under the car
-            if (tips.Count == 0)
-            {
-                try
-                {
-                    var exs = carRoot.GetComponentsInChildren<RCC_Exhaust>(true);
-                    if (exs != null)
-                    {
-                        for (int i = 0; i < exs.Length; i++)
-                        {
-                            var ex = exs[i];
-                            if (ex != null && ex.transform != null)
-                                AddUniqueTip(tips, rootTr.InverseTransformPoint(ex.transform.position));
-                        }
-                    }
-                }
-                catch { }
-            }
-
-            // 3. CarLocalCustom.exhaust_deafaultParticlesLocation
+            // 2. CarLocalCustom.exhaust_deafaultParticlesLocation
             if (tips.Count == 0)
             {
                 try
@@ -539,7 +629,7 @@ namespace NightRunnersOnline.Game
                 catch { }
             }
 
-            // 4. CarPart.exhaustTipMeshes renderer rear-center bounds
+            // 3. CarPart.exhaustTipMeshes renderer rear-bottom bounds
             if (tips.Count == 0)
             {
                 try
@@ -562,7 +652,7 @@ namespace NightRunnersOnline.Game
                                 Vector3 c = rootTr.InverseTransformPoint(r.bounds.center);
                                 if (c.z < -1.0f && c.y < 0.55f)
                                 {
-                                    Vector3 rearTip = new Vector3(c.x, Mathf.Clamp(c.y, 0.14f, 0.42f), c.z - r.bounds.extents.z * 0.5f);
+                                    Vector3 rearTip = new Vector3(c.x, Mathf.Clamp(c.y, 0.14f, 0.40f), c.z - r.bounds.extents.z * 0.5f);
                                     AddUniqueTip(tips, rearTip);
                                 }
                             }
@@ -572,144 +662,10 @@ namespace NightRunnersOnline.Game
                 catch { }
             }
 
-            // 5. Low rear-bumper fallback (NEVER matches mid-trunk/quarter-panel transforms!)
+            // 4. Low rear-bumper fallback
             if (tips.Count == 0)
-                tips.Add(new Vector3(-0.46f, 0.24f, -2.20f));
+                tips.Add(new Vector3(-0.46f, 0.22f, -2.20f));
             return tips;
-        }
-
-        private static void EnsureFlameMat()
-        {
-            if (_flameTex == null || !LocalCar.Alive(_flameTex))
-            {
-                const int s = 64;
-                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
-                UnityEngine.Object.DontDestroyOnLoad(tex);
-                for (int y = 0; y < s; y++)
-                {
-                    for (int x = 0; x < s; x++)
-                    {
-                        float dx = (x / (float)(s - 1)) * 2f - 1f;
-                        float dy = (y / (float)(s - 1)) * 2f - 1f;
-                        float d = Mathf.Sqrt(dx * dx + dy * dy);
-                        float a = Mathf.Clamp01(1f - d);
-                        a = a * a;
-                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
-                    }
-                }
-                tex.Apply();
-                _flameTex = tex;
-            }
-            if (_flameMat == null || !LocalCar.Alive(_flameMat))
-            {
-                var shader = Shader.Find("Particles/Additive")
-                          ?? Shader.Find("Legacy Shaders/Particles/Additive")
-                          ?? Shader.Find("Particles/Alpha Blended")
-                          ?? Shader.Find("Sprites/Default");
-                _flameMat = new Material(shader);
-                UnityEngine.Object.DontDestroyOnLoad(_flameMat);
-                _flameMat.mainTexture = _flameTex;
-                if (_flameMat.HasProperty("_TintColor"))
-                    _flameMat.SetColor("_TintColor", new Color(1f, 0.72f, 0.28f, 0.95f));
-                else
-                    _flameMat.color = new Color(1f, 0.72f, 0.28f, 0.95f);
-            }
-        }
-
-        public static ParticleSystem CreateFlameParticleSystem(GameObject parent, Vector3 localTip, string name)
-        {
-            if (parent == null) return null;
-            try
-            {
-                EnsureFlameMat();
-                var go = new GameObject(name);
-                go.transform.SetParent(parent.transform, false);
-                go.transform.localPosition = localTip;
-                go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-
-                var ps = go.AddComponent<ParticleSystem>();
-                var main = ps.main;
-                main.loop = true;
-                main.playOnAwake = false;
-                main.simulationSpace = ParticleSystemSimulationSpace.Local;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(0.085f)
-                {
-                    mode = ParticleSystemCurveMode.TwoConstants,
-                    constantMin = 0.06f,
-                    constantMax = 0.11f
-                };
-                main.startSize = new ParticleSystem.MinMaxCurve(0.14f)
-                {
-                    mode = ParticleSystemCurveMode.TwoConstants,
-                    constantMin = 0.10f,
-                    constantMax = 0.18f
-                };
-                main.startSpeed = new ParticleSystem.MinMaxCurve(8.5f)
-                {
-                    mode = ParticleSystemCurveMode.TwoConstants,
-                    constantMin = 6.5f,
-                    constantMax = 10.5f
-                };
-                main.gravityModifier = 0f;
-                main.maxParticles = 120;
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.78f, 0.25f, 1f));
-
-                var em = ps.emission;
-                em.enabled = false;
-                em.rateOverTime = 95f;
-
-                var sh = ps.shape;
-                sh.enabled = true;
-                sh.shapeType = ParticleSystemShapeType.Cone;
-                sh.angle = 4f;
-                sh.radius = 0.025f;
-
-                var colLife = ps.colorOverLifetime;
-                colLife.enabled = true;
-                var grad = new Gradient();
-                grad.SetKeys(
-                    new[]
-                    {
-                        new GradientColorKey(new Color(0.55f, 0.85f, 1.00f), 0.00f),
-                        new GradientColorKey(new Color(1.00f, 0.90f, 0.30f), 0.18f),
-                        new GradientColorKey(new Color(1.00f, 0.35f, 0.05f), 0.55f),
-                        new GradientColorKey(new Color(0.65f, 0.08f, 0.02f), 1.00f)
-                    },
-                    new[]
-                    {
-                        new GradientAlphaKey(0.95f, 0.00f),
-                        new GradientAlphaKey(1.00f, 0.20f),
-                        new GradientAlphaKey(0.65f, 0.65f),
-                        new GradientAlphaKey(0.00f, 1.00f)
-                    });
-                var mmg = colLife.color;
-                mmg.mode = ParticleSystemGradientMode.Gradient;
-                mmg.gradient = grad;
-                colLife.color = mmg;
-
-                var szLife = ps.sizeOverLifetime;
-                szLife.enabled = true;
-                var szCurve = szLife.size;
-                szCurve.mode = ParticleSystemCurveMode.Curve;
-                szCurve.curveMultiplier = 1f;
-                szCurve.curve = new AnimationCurve(
-                    new Keyframe(0.0f, 0.65f),
-                    new Keyframe(0.3f, 1.25f),
-                    new Keyframe(1.0f, 0.10f));
-                szLife.size = szCurve;
-
-                var pr = go.GetComponent<ParticleSystemRenderer>();
-                if (pr != null)
-                {
-                    pr.sharedMaterial = _flameMat;
-                    pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    pr.receiveShadows = false;
-                }
-
-                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                return ps;
-            }
-            catch { return null; }
         }
     }
 }

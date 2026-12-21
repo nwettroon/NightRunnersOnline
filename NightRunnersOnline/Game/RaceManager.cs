@@ -41,8 +41,27 @@ namespace NightRunnersOnline.Game
         private const float SkyLaneHalfWidth = 3.4f;
         private const float CityLaneHalfWidth = 1.45f; // fits safely on narrow Tokyo expressway bridges!
 
+        public class RacerStanding
+        {
+            public string Guid;
+            public string Name;
+            public int Slot;
+            public int Checkpoint;
+            public float DistToNext = 9999f;
+            public bool Finished;
+            public int FinishMs;
+            public bool Forfeited;
+        }
+
         public static RacePhase Phase { get; private set; } = RacePhase.Idle;
         public static bool IsOnCustomTrack => _activeTrack != null;
+        public static bool IsGroupRace { get; private set; }
+        public static bool LocalAcceptedGroup { get; private set; }
+        public static int ParticipantCount => IsGroupRace ? Math.Max(2, _participants.Count) : 2;
+        public static int GroupAcceptedCount { get; private set; }
+        public static int GroupInvitedTotal { get; private set; }
+        public static int GroupPot => Wager * ParticipantCount;
+        public static readonly List<RacerStanding> Standings = new();
         public static string RaceId { get; private set; } = "";
         public static string OpponentGuid { get; private set; } = "";
         public static string OpponentName { get; private set; } = "";
@@ -88,6 +107,7 @@ namespace NightRunnersOnline.Game
         private static bool _payoutSettled;
         private static bool _frozenForCountdown;
         private static float _myLaneSign = -1f;
+        private static int _myGridSlot;
         private static Vector3 _startPos;
         private static Vector3 _startFwd = Vector3.forward;
         private static Vector3 _countdownPinNetPos;
@@ -97,7 +117,17 @@ namespace NightRunnersOnline.Game
         private static float _nextZoneRefreshAt;
         private static float _nextGpsVisualAt;
 
-        // Opponent live race progress
+        // Multi-player Group Race state (2–8 players)
+        private static readonly List<string> _invitedGuids = new();
+        private static readonly List<string> _acceptedGuids = new();
+        private static readonly HashSet<string> _declinedGuids = new();
+        private static readonly List<RacerStanding> _participants = new();
+        private static string _groupWinnerGuid = "";
+        private static string _groupWinnerName = "";
+        private static int _groupWinnerMs;
+        private static float _groupFinishDeadline;
+
+        // Opponent live race progress (1v1)
         private static int _oppCheckpoint;
         private static float _oppDistToNext = 9999f;
 
@@ -114,6 +144,18 @@ namespace NightRunnersOnline.Game
         public static int WinnerBonus(int wager) => wager > 0 ? wager / 10 : 0;
         public static int WinnerNetProfit(int wager) => wager + WinnerBonus(wager);
         public static int WinnerTotalReturn(int wager) => wager * 2 + WinnerBonus(wager);
+        public static int GroupWinnerTotalReturn(int wager, int count)
+        {
+            if (wager <= 0 || count < 2) return 0;
+            int pot = wager * count;
+            return pot + pot / 10;
+        }
+        public static int GroupWinnerNetProfit(int wager, int count)
+        {
+            if (wager <= 0 || count < 2) return 0;
+            int pot = wager * count;
+            return wager * (count - 1) + pot / 10;
+        }
 
         public static bool IsBusy => Phase == RacePhase.WaitingAccept
                                   || Phase == RacePhase.IncomingInvite
@@ -362,6 +404,13 @@ namespace NightRunnersOnline.Game
             var route = Routes[routeIndex];
 
             RaceId = Guid.NewGuid().ToString("N").Substring(0, 8);
+            IsGroupRace = false;
+            LocalAcceptedGroup = false;
+            _invitedGuids.Clear();
+            _acceptedGuids.Clear();
+            _declinedGuids.Clear();
+            _participants.Clear();
+            Standings.Clear();
             OpponentGuid = targetGuid;
             OpponentName = string.IsNullOrEmpty(targetName) ? "Player" : targetName;
             RouteName = route.DisplayName;
@@ -380,9 +429,269 @@ namespace NightRunnersOnline.Game
                 w.Write(Wager);
                 w.Write(RouteName);
                 w.Write(_pendingRouteId);
+                w.Write(false); // 1v1
+                w.Write((byte)2);
             }, OpponentGuid, reliable: true);
 
             Session.Say($"Race invite sent to {OpponentName} (¥{Wager:N0})", 5f);
+        }
+
+        // ---------------- Host: Group Race (2–8 players, 20s accept window) ----------------
+
+        public static void SendGroupInvite(List<string> targetGuids, int wager, int routeIndex)
+        {
+            if (!Session.InSession) { Session.Fail("Not in a session."); return; }
+            if (IsBusy) { Session.Fail("Already in a race or pending invite."); return; }
+            if (!LocalCar.IsDriving) { Session.Fail("Enter your car first."); return; }
+            if (targetGuids == null || targetGuids.Count == 0) { Session.Fail("Select at least 1 player to invite."); return; }
+            if (wager < 0) wager = 0;
+            if (wager > 0 && CurrentMoney < wager)
+            {
+                Session.Fail($"Insufficient funds (¥{CurrentMoney:N0})");
+                return;
+            }
+            if (Routes.Count == 0) RefreshRoutes();
+            if (routeIndex < 0 || routeIndex >= Routes.Count) routeIndex = 0;
+            var route = Routes[routeIndex];
+
+            var uniqueTargets = new List<string>();
+            for (int i = 0; i < targetGuids.Count && uniqueTargets.Count < Const.MaxPlayers - 1; i++)
+            {
+                string g = targetGuids[i];
+                if (string.IsNullOrEmpty(g) || g == Session.MyGuid) continue;
+                if (!Session.Players.ContainsKey(g) || uniqueTargets.Contains(g)) continue;
+                uniqueTargets.Add(g);
+            }
+            if (uniqueTargets.Count == 0) { Session.Fail("No valid players selected."); return; }
+
+            RaceId = Guid.NewGuid().ToString("N").Substring(0, 8);
+            IsGroupRace = true;
+            LocalAcceptedGroup = true;
+            OpponentGuid = Session.MyGuid;
+            OpponentName = Session.MyName;
+            RouteName = route.DisplayName;
+            Wager = wager;
+            IsChallenger = true;
+            _pendingRouteIdx = routeIndex;
+            _pendingRouteId = route.Id;
+            _wagerEscrowed = false;
+            _payoutSettled = false;
+            _groupWinnerGuid = "";
+            _groupWinnerName = "";
+            _groupWinnerMs = 0;
+            _groupFinishDeadline = 0f;
+
+            _invitedGuids.Clear();
+            _invitedGuids.AddRange(uniqueTargets);
+            _acceptedGuids.Clear();
+            _acceptedGuids.Add(Session.MyGuid);
+            _declinedGuids.Clear();
+            _participants.Clear();
+            Standings.Clear();
+
+            GroupAcceptedCount = 1;
+            GroupInvitedTotal = _invitedGuids.Count + 1;
+            _inviteDeadline = Time.realtimeSinceStartup + InviteTimeoutSec;
+            Phase = RacePhase.WaitingAccept;
+
+            for (int i = 0; i < _invitedGuids.Count; i++)
+            {
+                string dest = _invitedGuids[i];
+                Transport.SendRace(Op.RaceInvite, w =>
+                {
+                    w.Write(RaceId);
+                    w.Write(Wager);
+                    w.Write(RouteName);
+                    w.Write(_pendingRouteId);
+                    w.Write(true); // group race!
+                    w.Write((byte)GroupInvitedTotal);
+                }, dest, reliable: true);
+            }
+
+            Session.Say($"Group Race invite sent to {_invitedGuids.Count} player(s)! (20s window)", 5f);
+        }
+
+        public static void OnGroupLobbyStatus(string raceId, byte acceptedCount, byte totalInvited)
+        {
+            if (!IsGroupRace || raceId != RaceId) return;
+            if (Phase != RacePhase.IncomingInvite && Phase != RacePhase.WaitingAccept) return;
+            GroupAcceptedCount = acceptedCount;
+            GroupInvitedTotal = totalInvited;
+        }
+
+        private static void BroadcastGroupLobbyStatus()
+        {
+            if (!IsGroupRace || !IsChallenger) return;
+            GroupAcceptedCount = _acceptedGuids.Count;
+            GroupInvitedTotal = _invitedGuids.Count + 1;
+            string rid = RaceId;
+            byte acc = (byte)Mathf.Clamp(GroupAcceptedCount, 1, 8);
+            byte tot = (byte)Mathf.Clamp(GroupInvitedTotal, 2, 8);
+            Transport.SendFeature(FeatureOp.GroupRaceJoin, w =>
+            {
+                w.Write(rid);
+                w.Write(acc);
+                w.Write(tot);
+            }, reliable: true);
+        }
+
+        public static void ForceLaunchGroupNow()
+        {
+            if (!IsGroupRace || !IsChallenger || Phase != RacePhase.WaitingAccept) return;
+            if (_acceptedGuids.Count < 2)
+            {
+                Session.Fail("Wait for at least 1 player to accept.");
+                return;
+            }
+            LaunchGroupRace();
+        }
+
+        private static void LaunchGroupRace()
+        {
+            if (!IsGroupRace || !IsChallenger || Phase != RacePhase.WaitingAccept) return;
+            if (!LocalCar.IsDriving)
+            {
+                BroadcastGroupCancel("no_car");
+                ResetToIdle();
+                Session.Fail("You are not in a car — group race cancelled.");
+                return;
+            }
+            if (Wager > 0 && CurrentMoney < Wager)
+            {
+                BroadcastGroupCancel("no_money");
+                ResetToIdle();
+                Session.Fail("Insufficient funds for wager.");
+                return;
+            }
+            // Filter out anyone who disconnected during the 20s wait
+            for (int i = _acceptedGuids.Count - 1; i >= 0; i--)
+            {
+                string g = _acceptedGuids[i];
+                if (g != Session.MyGuid && !Session.Players.ContainsKey(g))
+                    _acceptedGuids.RemoveAt(i);
+            }
+            if (_acceptedGuids.Count < 2)
+            {
+                BroadcastGroupCancel("cancelled");
+                ResetToIdle();
+                Session.Say("Not enough players accepted — group race cancelled.", 4f);
+                return;
+            }
+
+            // Build authoritative track / start / checkpoints
+            var local = LocalCar.Car;
+            Vector3 localStartPos = local.transform.position;
+            Vector3 startFwd = local.transform.forward;
+            List<Vector3> localCps;
+            List<Vector3> localDense;
+
+            var route = (_pendingRouteIdx >= 0 && _pendingRouteIdx < Routes.Count && Routes[_pendingRouteIdx].Id == _pendingRouteId)
+                ? Routes[_pendingRouteIdx]
+                : Routes.Find(x => x.Id == _pendingRouteId);
+
+            SaveReturnPosition();
+
+            if (route != null && (route.IsCustom || CustomTrackBuilder.IsCustomTrack(_pendingRouteId)))
+            {
+                string customId = route.IsCustom ? route.Id : _pendingRouteId;
+                DestroyActiveTrack();
+                _activeTrack = CustomTrackBuilder.Build(customId);
+                localStartPos = _activeTrack.StartPos;
+                startFwd = _activeTrack.StartForward;
+                localCps = new List<Vector3>(_activeTrack.Checkpoints);
+                localDense = new List<Vector3>(_activeTrack.Checkpoints);
+            }
+            else if (route != null && !route.IsSprint && route.Checkpoints.Count >= 2)
+            {
+                localStartPos = route.Checkpoints[0];
+                Vector3 dir = route.Checkpoints[1] - route.Checkpoints[0];
+                dir.y = 0f;
+                startFwd = dir.sqrMagnitude > 0.01f ? dir.normalized : local.transform.forward;
+                localCps = route.Checkpoints.GetRange(1, route.Checkpoints.Count - 1);
+                localDense = new List<Vector3>(localCps);
+            }
+            else
+            {
+                float len = (route != null && route.IsSprint) ? route.SprintLength : 1000f;
+                localCps = BuildSprintCheckpoints(localStartPos, startFwd, len, out localDense);
+            }
+
+            Vector3 netStartPos = LocalCar.ToNetworkPos(localStartPos);
+            var netCps = new List<Vector3>(localCps.Count);
+            foreach (var p in localCps) netCps.Add(LocalCar.ToNetworkPos(p));
+            var netDense = new List<Vector3>(localDense.Count);
+            foreach (var p in localDense) netDense.Add(LocalCar.ToNetworkPos(p));
+
+            // Build 2x4 grid roster (slots 0..7)
+            _participants.Clear();
+            for (int i = 0; i < _acceptedGuids.Count && i < Const.MaxPlayers; i++)
+            {
+                string g = _acceptedGuids[i];
+                string nm = g == Session.MyGuid
+                    ? Session.MyName
+                    : (Session.Players.TryGetValue(g, out var pi) ? pi.Name : "Player");
+                _participants.Add(new RacerStanding { Guid = g, Name = nm, Slot = i });
+            }
+
+            // Escrow host wager
+            if (Wager > 0)
+            {
+                ChangeMoney(-Wager);
+                _wagerEscrowed = true;
+            }
+
+            // Send RaceStart to EVERY accepted participant with the full grid roster!
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                string dest = _participants[i].Guid;
+                if (dest == Session.MyGuid) continue;
+                Transport.SendRace(Op.RaceStart, w =>
+                {
+                    w.Write(RaceId);
+                    w.Write(Wager);
+                    w.Write(RouteName ?? "Group Race");
+                    w.Write(_pendingRouteId ?? "");
+                    w.Write(netStartPos.x); w.Write(netStartPos.y); w.Write(netStartPos.z);
+                    w.Write(startFwd.x); w.Write(startFwd.y); w.Write(startFwd.z);
+                    w.Write((byte)netCps.Count);
+                    foreach (var p in netCps)
+                    {
+                        w.Write(p.x); w.Write(p.y); w.Write(p.z);
+                    }
+                    // Trailing group roster (backward-compatible!)
+                    w.Write(true);
+                    w.Write((byte)_participants.Count);
+                    for (int k = 0; k < _participants.Count; k++)
+                    {
+                        w.Write(_participants[k].Guid);
+                        w.Write(_participants[k].Name ?? "Player");
+                        w.Write((byte)_participants[k].Slot);
+                    }
+                }, dest, reliable: true);
+            }
+
+            // Dismiss any non-accepted invitees cleanly
+            for (int i = 0; i < _invitedGuids.Count; i++)
+            {
+                string g = _invitedGuids[i];
+                if (!_acceptedGuids.Contains(g))
+                    Transport.SendRace(Op.RaceDecline, w => { w.Write(RaceId); w.Write("started"); }, g, reliable: true);
+            }
+
+            Session.Say($"GROUP RACE STARTING! ({_participants.Count} racers • Pot ¥{GroupPot:N0})", 4f);
+            BeginCountdown(netStartPos, startFwd, netCps, netDense, gridSlot: 0);
+        }
+
+        private static void BroadcastGroupCancel(string reason)
+        {
+            string rid = RaceId;
+            if (string.IsNullOrEmpty(rid)) return;
+            var targets = new HashSet<string>();
+            for (int i = 0; i < _invitedGuids.Count; i++) targets.Add(_invitedGuids[i]);
+            for (int i = 0; i < _participants.Count; i++) targets.Add(_participants[i].Guid);
+            targets.Remove(Session.MyGuid);
+            foreach (var g in targets)
+                Transport.SendRace(Op.RaceCancel, w => { w.Write(rid); w.Write(reason ?? "cancel"); }, g, reliable: true);
         }
 
         // ---------------- Player 2: accept / decline ----------------
@@ -390,6 +699,7 @@ namespace NightRunnersOnline.Game
         public static void AcceptInvite()
         {
             if (Phase != RacePhase.IncomingInvite) return;
+            if (IsGroupRace && LocalAcceptedGroup) return;
             if (!LocalCar.IsDriving) { Session.Fail("Enter your car first."); return; }
             if (Wager > 0 && CurrentMoney < Wager)
             {
@@ -403,15 +713,34 @@ namespace NightRunnersOnline.Game
                 w.Write(RaceId);
             }, OpponentGuid, reliable: true);
 
-            _inviteDeadline = Time.realtimeSinceStartup + 10f;
-            Session.Say("Challenge accepted! Starting...", 4f);
+            if (IsGroupRace)
+            {
+                LocalAcceptedGroup = true;
+                // Keep waiting until host's 20s window ends and sends RaceStart!
+                _inviteDeadline = Math.Max(_inviteDeadline + 6f, Time.realtimeSinceStartup + 26f);
+                Session.Say("Accepted Group Race! Waiting for start...", 4f);
+            }
+            else
+            {
+                _inviteDeadline = Time.realtimeSinceStartup + 10f;
+                Session.Say("Challenge accepted! Starting...", 4f);
+            }
         }
 
         public static void DeclineInvite(string reason = "declined")
         {
             if (Phase != RacePhase.IncomingInvite && Phase != RacePhase.WaitingAccept) return;
+            bool wasGroup = IsGroupRace;
+            bool wasHost = IsChallenger;
             string opp = OpponentGuid;
             string id = RaceId;
+            if (wasGroup && wasHost)
+            {
+                BroadcastGroupCancel(reason ?? "cancelled");
+                ResetToIdle();
+                Session.Say("Group Race cancelled.", 3f);
+                return;
+            }
             ResetToIdle();
             if (!string.IsNullOrEmpty(opp))
             {
@@ -427,6 +756,7 @@ namespace NightRunnersOnline.Game
         public static void CancelOrForfeit()
         {
             if (!IsBusy) return;
+            bool wasGroup = IsGroupRace;
             string opp = OpponentGuid;
             string id = RaceId;
             var oldPhase = Phase;
@@ -440,16 +770,22 @@ namespace NightRunnersOnline.Game
             if (oldPhase == RacePhase.Countdown)
             {
                 RefundIfEscrowed();
-                Transport.SendRace(Op.RaceCancel, w => { w.Write(id); w.Write("cancel"); }, opp, reliable: true);
+                if (wasGroup)
+                    Transport.SendRace(Op.RaceCancel, w => { w.Write(id); w.Write("cancel"); }, null, reliable: true);
+                else
+                    Transport.SendRace(Op.RaceCancel, w => { w.Write(id); w.Write("cancel"); }, opp, reliable: true);
                 ShowResult(false, true, "RACE CANCELLED", "Wager refunded");
                 return;
             }
 
             if (oldPhase == RacePhase.Racing)
             {
-                // Forfeit during live race gives the win & pot to the opponent
+                // Forfeit during live race gives up wager
                 _payoutSettled = true;
-                Transport.SendRace(Op.RaceCancel, w => { w.Write(id); w.Write("forfeit"); }, opp, reliable: true);
+                if (wasGroup)
+                    Transport.SendRace(Op.RaceCancel, w => { w.Write(id); w.Write("forfeit"); }, null, reliable: true);
+                else
+                    Transport.SendRace(Op.RaceCancel, w => { w.Write(id); w.Write("forfeit"); }, opp, reliable: true);
                 ShowResult(false, false, "FORFEITED", Wager > 0 ? $"-¥{Wager:N0}" : "No wager");
             }
         }
@@ -482,6 +818,14 @@ namespace NightRunnersOnline.Game
             int wager = r.ReadInt32();
             string routeName = r.ReadString();
             string routeId = r.ReadString();
+            bool isGroup = false;
+            byte totalInvited = 2;
+            if (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                isGroup = r.ReadBoolean();
+                if (r.BaseStream.Position < r.BaseStream.Length)
+                    totalInvited = r.ReadByte();
+            }
 
             // Silently ignore duplicate deliveries of the exact same invite
             if (raceId == RaceId && (Phase == RacePhase.IncomingInvite || Phase == RacePhase.Countdown || Phase == RacePhase.Racing))
@@ -498,6 +842,10 @@ namespace NightRunnersOnline.Game
             }
 
             RaceId = raceId;
+            IsGroupRace = isGroup;
+            LocalAcceptedGroup = false;
+            GroupAcceptedCount = 1;
+            GroupInvitedTotal = Math.Max(2, (int)totalInvited);
             OpponentGuid = fromGuid;
             OpponentName = Session.Players.TryGetValue(fromGuid, out var pi) ? pi.Name : "Player";
             Wager = Math.Max(0, wager);
@@ -508,16 +856,38 @@ namespace NightRunnersOnline.Game
             _payoutSettled = false;
             _inviteDeadline = Time.realtimeSinceStartup + InviteTimeoutSec;
             Phase = RacePhase.IncomingInvite;
-            Session.Log?.LogInfo($"RaceInvite received from {OpponentName} ({raceId}) ¥{Wager:N0} route={routeId}");
-            Session.Say($"{OpponentName} challenged you for ¥{Wager:N0}!", 6f);
+            Session.Log?.LogInfo($"RaceInvite received from {OpponentName} ({raceId}) group={isGroup} ¥{Wager:N0} route={routeId}");
+            Session.Say(isGroup
+                ? $"{OpponentName} invited you to a GROUP RACE (¥{Wager:N0})!"
+                : $"{OpponentName} challenged you for ¥{Wager:N0}!", 6f);
         }
 
         private static void HandleAccept(string fromGuid, BinaryReader r)
         {
             string raceId = r.ReadString();
-            Session.Log?.LogInfo($"RaceAccept received for {raceId} from {fromGuid} (phase={Phase}, cur={RaceId})");
+            Session.Log?.LogInfo($"RaceAccept received for {raceId} from {fromGuid} (phase={Phase}, cur={RaceId}, group={IsGroupRace})");
             if (raceId == RaceId && (Phase == RacePhase.Countdown || Phase == RacePhase.Racing)) return;
-            if (Phase != RacePhase.WaitingAccept || raceId != RaceId || fromGuid != OpponentGuid) return;
+            if (Phase != RacePhase.WaitingAccept || raceId != RaceId) return;
+
+            if (IsGroupRace)
+            {
+                if (!_invitedGuids.Contains(fromGuid)) return;
+                if (!_acceptedGuids.Contains(fromGuid))
+                {
+                    _acceptedGuids.Add(fromGuid);
+                    _declinedGuids.Remove(fromGuid);
+                    string pname = Session.Players.TryGetValue(fromGuid, out var pi) ? pi.Name : "Player";
+                    Session.Say($"{pname} accepted! ({_acceptedGuids.Count}/{_invitedGuids.Count + 1} ready)", 3.5f);
+                    BroadcastGroupLobbyStatus();
+                }
+                // Auto-start immediately once EVERY invited player has responded!
+                int responded = (_acceptedGuids.Count - 1) + _declinedGuids.Count;
+                if (responded >= _invitedGuids.Count && _acceptedGuids.Count >= 2)
+                    LaunchGroupRace();
+                return;
+            }
+
+            if (fromGuid != OpponentGuid) return;
             if (!LocalCar.IsDriving)
             {
                 Transport.SendRace(Op.RaceCancel, w => { w.Write(raceId); w.Write("no_car"); }, fromGuid, reliable: true);
@@ -600,14 +970,47 @@ namespace NightRunnersOnline.Game
                 }
             }, OpponentGuid, reliable: true);
 
-            BeginCountdown(netStartPos, startFwd, netCps, netDense, laneSign: -1f);
+            BeginCountdown(netStartPos, startFwd, netCps, netDense, gridSlot: 0);
         }
 
         private static void HandleDecline(string fromGuid, BinaryReader r)
         {
             string raceId = r.ReadString();
             string reason = r.ReadString();
-            if (Phase != RacePhase.WaitingAccept || raceId != RaceId) return;
+            if (raceId != RaceId) return;
+
+            if (Phase == RacePhase.IncomingInvite && IsGroupRace && fromGuid == OpponentGuid)
+            {
+                ResetToIdle();
+                Session.Say(reason == "started" ? "Group Race started without you." : "Host cancelled Group Race.", 4f);
+                return;
+            }
+
+            if (Phase != RacePhase.WaitingAccept) return;
+
+            if (IsGroupRace)
+            {
+                if (!_invitedGuids.Contains(fromGuid)) return;
+                _acceptedGuids.Remove(fromGuid);
+                _declinedGuids.Add(fromGuid);
+                string pname = Session.Players.TryGetValue(fromGuid, out var pi) ? pi.Name : "Player";
+                Session.Say($"{pname} declined ({reason}).", 3f);
+                BroadcastGroupLobbyStatus();
+
+                int responded = (_acceptedGuids.Count - 1) + _declinedGuids.Count;
+                if (responded >= _invitedGuids.Count)
+                {
+                    if (_acceptedGuids.Count >= 2)
+                        LaunchGroupRace();
+                    else
+                    {
+                        ResetToIdle();
+                        Session.Say("All invited players declined the Group Race.", 4f);
+                    }
+                }
+                return;
+            }
+
             string name = OpponentName;
             ResetToIdle();
             string msg = reason switch
@@ -634,9 +1037,30 @@ namespace NightRunnersOnline.Game
             for (int i = 0; i < count; i++)
                 cps.Add(new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
 
+            bool isGroup = false;
+            int mySlot = 1;
+            _participants.Clear();
+            if (r.BaseStream.Position < r.BaseStream.Length)
+            {
+                isGroup = r.ReadBoolean();
+                if (isGroup && r.BaseStream.Position < r.BaseStream.Length)
+                {
+                    int pCount = r.ReadByte();
+                    for (int i = 0; i < pCount; i++)
+                    {
+                        string pg = r.ReadString();
+                        string pn = r.ReadString();
+                        int sl = r.ReadByte();
+                        _participants.Add(new RacerStanding { Guid = pg, Name = pn, Slot = sl });
+                        if (pg == Session.MyGuid) mySlot = sl;
+                    }
+                }
+            }
+            IsGroupRace = isGroup && _participants.Count >= 2;
+
             if (wager > 0 && CurrentMoney < wager)
             {
-                Transport.SendRace(Op.RaceCancel, w => { w.Write(raceId); w.Write("no_money"); }, fromGuid, reliable: true);
+                Transport.SendRace(Op.RaceCancel, w => { w.Write(raceId); w.Write("no_money"); }, IsGroupRace ? null : fromGuid, reliable: true);
                 ResetToIdle();
                 Session.Fail("Insufficient funds for wager.");
                 return;
@@ -663,24 +1087,66 @@ namespace NightRunnersOnline.Game
                 _wagerEscrowed = true;
             }
 
-            BeginCountdown(startPos, startFwd, cps, cps, laneSign: +1f);
+            BeginCountdown(startPos, startFwd, cps, cps, gridSlot: mySlot);
         }
 
         private static void HandleProgress(string fromGuid, BinaryReader r)
         {
             if (Phase != RacePhase.Racing && Phase != RacePhase.Countdown) return;
             string raceId = r.ReadString();
-            if (raceId != RaceId || fromGuid != OpponentGuid) return;
-            _oppCheckpoint = r.ReadByte();
-            _oppDistToNext = r.ReadSingle();
+            if (raceId != RaceId) return;
+            int cp = r.ReadByte();
+            float dist = r.ReadSingle();
+
+            if (IsGroupRace)
+            {
+                for (int i = 0; i < _participants.Count; i++)
+                {
+                    if (_participants[i].Guid == fromGuid)
+                    {
+                        _participants[i].Checkpoint = cp;
+                        _participants[i].DistToNext = dist;
+                        break;
+                    }
+                }
+                return;
+            }
+
+            if (fromGuid != OpponentGuid) return;
+            _oppCheckpoint = cp;
+            _oppDistToNext = dist;
         }
 
         private static void HandleFinish(string fromGuid, BinaryReader r)
         {
             string raceId = r.ReadString();
             int oppMs = r.ReadInt32();
-            if ((Phase != RacePhase.Racing && Phase != RacePhase.Countdown) || raceId != RaceId || fromGuid != OpponentGuid) return;
-            if (_payoutSettled) return;
+            if ((Phase != RacePhase.Racing && Phase != RacePhase.Countdown) || raceId != RaceId) return;
+
+            if (IsGroupRace)
+            {
+                RacerStanding st = null;
+                for (int i = 0; i < _participants.Count; i++)
+                    if (_participants[i].Guid == fromGuid) { st = _participants[i]; break; }
+                if (st == null) return;
+                st.Finished = true;
+                st.FinishMs = oppMs;
+                st.Checkpoint = _checkpoints.Count;
+                st.DistToNext = 0f;
+                UpdateStandings();
+
+                if (string.IsNullOrEmpty(_groupWinnerGuid))
+                {
+                    _groupWinnerGuid = fromGuid;
+                    _groupWinnerName = st.Name;
+                    _groupWinnerMs = oppMs;
+                    _groupFinishDeadline = Time.realtimeSinceStartup + 10f;
+                    UI.ModUI.PushCustomToast("1ST PLACE FINISHED!", $"{st.Name} ({FormatTime(oppMs / 1000f)})", "10s left to cross finish line!", new Color(1f, 0.78f, 0.18f), 5f);
+                }
+                return;
+            }
+
+            if (fromGuid != OpponentGuid || _payoutSettled) return;
             _payoutSettled = true;
             UnfreezeLocalCar();
             DestroyBeacons();
@@ -692,7 +1158,26 @@ namespace NightRunnersOnline.Game
         {
             string raceId = r.ReadString();
             string reason = r.ReadString();
-            if (!IsBusy || raceId != RaceId || fromGuid != OpponentGuid) return;
+            if (!IsBusy || raceId != RaceId) return;
+
+            if (IsGroupRace)
+            {
+                if (Phase == RacePhase.IncomingInvite && fromGuid == OpponentGuid)
+                {
+                    ResetToIdle();
+                    Session.Say("Host cancelled Group Race.", 4f);
+                    return;
+                }
+                if (Phase == RacePhase.Countdown || Phase == RacePhase.Racing)
+                {
+                    for (int i = 0; i < _participants.Count; i++)
+                        if (_participants[i].Guid == fromGuid) _participants[i].Forfeited = true;
+                    CheckGroupRemainingRacers(reason == "forfeit");
+                }
+                return;
+            }
+
+            if (fromGuid != OpponentGuid) return;
 
             if (reason == "forfeit" && Phase == RacePhase.Racing && !_payoutSettled)
             {
@@ -708,9 +1193,64 @@ namespace NightRunnersOnline.Game
                 reason == "no_money" ? "Opponent out of funds — refunded" : "Wager refunded");
         }
 
+        private static void CheckGroupRemainingRacers(bool wasForfeit)
+        {
+            if (!IsGroupRace || _payoutSettled) return;
+            int activeOthers = 0;
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                var p = _participants[i];
+                if (p.Guid == Session.MyGuid) continue;
+                if (!p.Forfeited) activeOthers++;
+            }
+            if (activeOthers > 0) return;
+
+            if (wasForfeit && Phase == RacePhase.Racing)
+            {
+                _payoutSettled = true;
+                int ret = GroupWinnerTotalReturn(Wager, ParticipantCount);
+                if (ret > 0 && _wagerEscrowed) ChangeMoney(ret);
+                ShowResult(true, false, "YOU WIN! (LAST RACER)",
+                    Wager > 0 ? $"+¥{GroupWinnerNetProfit(Wager, ParticipantCount):N0} (+10% bonus)" : "All rivals forfeited");
+            }
+            else
+            {
+                RefundIfEscrowed();
+                ShowResult(false, true, "RACE CANCELLED", "All other racers left — refunded");
+            }
+        }
+
         public static void OnPlayerLeft(string guid)
         {
-            if (!IsBusy || guid != OpponentGuid) return;
+            if (!IsBusy) return;
+            if (IsGroupRace)
+            {
+                if (Phase == RacePhase.WaitingAccept && IsChallenger)
+                {
+                    _invitedGuids.Remove(guid);
+                    _acceptedGuids.Remove(guid);
+                    _declinedGuids.Remove(guid);
+                    BroadcastGroupLobbyStatus();
+                    if (_invitedGuids.Count == 0) { ResetToIdle(); Session.Say("Invited players left.", 4f); }
+                    return;
+                }
+                if (Phase == RacePhase.IncomingInvite && guid == OpponentGuid)
+                {
+                    ResetToIdle();
+                    Session.Say("Group Race host disconnected.", 4f);
+                    return;
+                }
+                if (Phase == RacePhase.Countdown || Phase == RacePhase.Racing)
+                {
+                    bool wasIn = false;
+                    for (int i = 0; i < _participants.Count; i++)
+                        if (_participants[i].Guid == guid) { _participants[i].Forfeited = true; wasIn = true; }
+                    if (wasIn) CheckGroupRemainingRacers(false);
+                }
+                return;
+            }
+
+            if (guid != OpponentGuid) return;
             if (Phase == RacePhase.Countdown || Phase == RacePhase.Racing)
             {
                 RefundIfEscrowed();
@@ -725,7 +1265,7 @@ namespace NightRunnersOnline.Game
 
         // ---------------- lifecycle ----------------
 
-        private static void BeginCountdown(Vector3 startPos, Vector3 startFwd, List<Vector3> checkpoints, List<Vector3> densePath, float laneSign)
+        private static void BeginCountdown(Vector3 startPos, Vector3 startFwd, List<Vector3> checkpoints, List<Vector3> densePath, int gridSlot)
         {
             _checkpoints.Clear();
             _checkpoints.AddRange(checkpoints);
@@ -734,13 +1274,19 @@ namespace NightRunnersOnline.Game
             else _routePathNet.AddRange(checkpoints);
             _startPos = startPos;
             _startFwd = startFwd.sqrMagnitude > 0.001f ? startFwd.normalized : Vector3.forward;
-            _myLaneSign = laneSign;
+            _myGridSlot = Math.Max(0, gridSlot);
+            _myLaneSign = (_myGridSlot % 2 == 0) ? -1f : +1f;
             CheckpointIndex = 0;
             _oppCheckpoint = 0;
             _oppDistToNext = 9999f;
+            _groupWinnerGuid = "";
+            _groupWinnerName = "";
+            _groupWinnerMs = 0;
+            _groupFinishDeadline = 0f;
             ElapsedTime = 0f;
             Position = 1;
             _payoutSettled = false;
+            UpdateStandings();
 
             // Suppress game auto-reset while on custom sky tracks so fallThroughMap_safeguard never warps you to garage!
             SetAutoResetSuppressed(_activeTrack != null);
@@ -757,8 +1303,8 @@ namespace NightRunnersOnline.Game
                 _raceGates = CustomTrackBuilder.CreateRaceGates(localStart, _startFwd, localFinish, finishFwd.normalized, 10f);
             }
 
-            TeleportToStart(laneSign);
-            Bootstrap.Ghosts?.GrantCollisionGrace(3.5f);
+            TeleportToStart(_myGridSlot);
+            Bootstrap.Ghosts?.GrantCollisionGrace(4.0f);
             FreezeLocalCar();
             UpdateBeacons();
 
@@ -816,7 +1362,7 @@ namespace NightRunnersOnline.Game
             catch { }
         }
 
-        private static void TeleportToStart(float laneSign)
+        private static void TeleportToStart(int gridSlot)
         {
             var car = LocalCar.Car;
             if (!LocalCar.Alive(car)) return;
@@ -825,14 +1371,16 @@ namespace NightRunnersOnline.Game
                 CustomTrackBuilder.EnsureCarCollidesWithRoadLayer(car, CustomTrackBuilder.GetRoadLayer());
                 Vector3 right = Vector3.Cross(Vector3.up, _startFwd).normalized;
                 Vector3 localStart = LocalCar.ToLocalPos(_startPos);
+                int row = gridSlot / 2;
+                float laneSign = (gridSlot % 2 == 0) ? -1f : +1f;
                 Vector3 lanePos;
                 bool keepKinematic = false;
 
                 if (_activeTrack != null && LocalCar.Alive(_activeTrack.Root))
                 {
-                    // Sky tracks are 25m-28m wide with top surface at exact root-relative StartLocalOffset
+                    // Sky tracks are 25m-28m wide: clean 2-column x 4-row F1 starting grid (up to 8 cars!)
                     localStart = _activeTrack.Root.transform.TransformPoint(_activeTrack.StartLocalOffset);
-                    lanePos = localStart + right * (SkyLaneHalfWidth * laneSign) + Vector3.up * 0.65f;
+                    lanePos = localStart + right * (SkyLaneHalfWidth * laneSign) - _startFwd * (row * 7.0f) + Vector3.up * 0.65f;
                     _countdownPinTrackLocal = _activeTrack.Root.transform.InverseTransformPoint(lanePos);
                     _countdownRoadFound = true;
                 }
@@ -840,9 +1388,9 @@ namespace NightRunnersOnline.Game
                 {
                     ForceLoadCityRoadCollidersNear(localStart);
 
-                    // On city roads/bridges, verify side-by-side lane actually hits the same deck height!
-                    bool hasCenter = TryHitSolidRoad(localStart, car.transform, out RaycastHit centerHit);
-                    Vector3 sideCandidate = localStart + right * (CityLaneHalfWidth * laneSign);
+                    Vector3 rowCenter = localStart - _startFwd * (row * 6.5f);
+                    bool hasCenter = TryHitSolidRoad(rowCenter, car.transform, out RaycastHit centerHit);
+                    Vector3 sideCandidate = rowCenter + right * (CityLaneHalfWidth * laneSign);
                     bool hasSide = TryHitSolidRoad(sideCandidate, car.transform, out RaycastHit sideHit);
 
                     if (!hasCenter && !hasSide)
@@ -851,7 +1399,7 @@ namespace NightRunnersOnline.Game
                         _countdownRoadFound = false;
                         _countdownExtraWaitUntil = Time.realtimeSinceStartup + CountdownSec + 4.5f;
                         _nextZoneRefreshAt = Time.realtimeSinceStartup + 0.35f;
-                        float backOffset = laneSign > 0f ? -6.0f : 0f;
+                        float backOffset = -gridSlot * 6.5f;
                         lanePos = localStart + _startFwd * backOffset + Vector3.up * 1.2f;
                         keepKinematic = true;
                     }
@@ -861,9 +1409,8 @@ namespace NightRunnersOnline.Game
                         bool bridgeTooNarrow = !hasSide || (hasCenter && sideHit.point.y < centerHit.point.y - 2.5f);
                         if (bridgeTooNarrow)
                         {
-                            // Single-file staggered start so neither car falls off a narrow overpass!
-                            float backOffset = laneSign > 0f ? -6.0f : 0f;
-                            Vector3 linePos = localStart + _startFwd * backOffset;
+                            // Single-file staggered start so no car falls off a narrow overpass!
+                            Vector3 linePos = localStart - _startFwd * (gridSlot * 6.5f);
                             float y = TryHitSolidRoad(linePos, car.transform, out RaycastHit lineHit)
                                 ? lineHit.point.y + 0.35f
                                 : (hasCenter ? centerHit.point.y + 0.35f : localStart.y + 0.45f);
@@ -963,6 +1510,19 @@ namespace NightRunnersOnline.Game
             RestoreReturnPosition();
             DestroyActiveTrack();
             Phase = RacePhase.Idle;
+            IsGroupRace = false;
+            LocalAcceptedGroup = false;
+            GroupAcceptedCount = 0;
+            GroupInvitedTotal = 0;
+            _invitedGuids.Clear();
+            _acceptedGuids.Clear();
+            _declinedGuids.Clear();
+            _participants.Clear();
+            Standings.Clear();
+            _groupWinnerGuid = "";
+            _groupWinnerName = "";
+            _groupWinnerMs = 0;
+            _groupFinishDeadline = 0f;
             RaceId = "";
             OpponentGuid = "";
             OpponentName = "";
@@ -1069,16 +1629,37 @@ namespace NightRunnersOnline.Game
             if (Phase == RacePhase.WaitingAccept || Phase == RacePhase.IncomingInvite)
             {
                 InviteSecondsLeft = Mathf.Max(0f, _inviteDeadline - now);
-                if (Phase == RacePhase.IncomingInvite)
+                if (Phase == RacePhase.IncomingInvite && !LocalAcceptedGroup)
                 {
                     if (Input.GetKeyDown(KeyCode.Y)) AcceptInvite();
                     else if (Input.GetKeyDown(KeyCode.N)) DeclineInvite("declined");
                 }
+                else if (Phase == RacePhase.WaitingAccept && IsGroupRace && IsChallenger && !UI.ModUI.Visible)
+                {
+                    if (_acceptedGuids.Count >= 2 && Input.GetKeyDown(KeyCode.Return))
+                        LaunchGroupRace();
+                    else if (Input.GetKeyDown(KeyCode.Backspace))
+                        DeclineInvite("cancelled");
+                }
                 if (now >= _inviteDeadline)
                 {
-                    string was = Phase == RacePhase.IncomingInvite ? "Race invite expired." : "No response to race invite.";
-                    ResetToIdle();
-                    Session.Say(was, 4f);
+                    if (Phase == RacePhase.WaitingAccept && IsGroupRace && IsChallenger)
+                    {
+                        if (_acceptedGuids.Count >= 2)
+                            LaunchGroupRace();
+                        else
+                        {
+                            BroadcastGroupCancel("expired");
+                            ResetToIdle();
+                            Session.Say("No players accepted the Group Race.", 4f);
+                        }
+                    }
+                    else
+                    {
+                        string was = Phase == RacePhase.IncomingInvite ? "Race invite expired." : "No response to race invite.";
+                        ResetToIdle();
+                        Session.Say(was, 4f);
+                    }
                 }
                 return;
             }
@@ -1304,10 +1885,26 @@ namespace NightRunnersOnline.Game
                     UpdateRouteArrows();
                 }
 
-                // Update live race position (1st vs 2nd)
-                if (CheckpointIndex > _oppCheckpoint) Position = 1;
-                else if (CheckpointIndex < _oppCheckpoint) Position = 2;
-                else Position = DistanceToNext <= _oppDistToNext ? 1 : 2;
+                // Update live race position (1v1 or 2–8 player Group Race!)
+                if (IsGroupRace)
+                {
+                    UpdateStandings();
+                    if (!string.IsNullOrEmpty(_groupWinnerGuid) && _groupFinishDeadline > 0f && now >= _groupFinishDeadline)
+                    {
+                        _payoutSettled = true;
+                        ShowResult(false, false, $"FINISHED P{Position}/{ParticipantCount}",
+                            Wager > 0
+                                ? $"Winner: {_groupWinnerName} ({FormatTime(_groupWinnerMs / 1000f)})  |  -¥{Wager:N0}"
+                                : $"Winner: {_groupWinnerName} ({FormatTime(_groupWinnerMs / 1000f)})");
+                        return;
+                    }
+                }
+                else
+                {
+                    if (CheckpointIndex > _oppCheckpoint) Position = 1;
+                    else if (CheckpointIndex < _oppCheckpoint) Position = 2;
+                    else Position = DistanceToNext <= _oppDistToNext ? 1 : 2;
+                }
 
                 _progressTimer += Time.unscaledDeltaTime;
                 if (_progressTimer >= 0.25f)
@@ -1318,7 +1915,7 @@ namespace NightRunnersOnline.Game
                         w.Write(RaceId);
                         w.Write((byte)CheckpointIndex);
                         w.Write(DistanceToNext);
-                    }, OpponentGuid, reliable: false);
+                    }, IsGroupRace ? null : OpponentGuid, reliable: false);
                 }
                 return;
             }
@@ -1340,6 +1937,42 @@ namespace NightRunnersOnline.Game
             }
         }
 
+        private static void UpdateStandings()
+        {
+            if (!IsGroupRace || _participants.Count == 0) return;
+            for (int i = 0; i < _participants.Count; i++)
+            {
+                if (_participants[i].Guid == Session.MyGuid)
+                {
+                    _participants[i].Checkpoint = CheckpointIndex;
+                    _participants[i].DistToNext = DistanceToNext;
+                    break;
+                }
+            }
+            Standings.Clear();
+            Standings.AddRange(_participants);
+            Standings.Sort((a, b) =>
+            {
+                if (a.Forfeited != b.Forfeited) return a.Forfeited ? 1 : -1;
+                if (a.Finished != b.Finished) return a.Finished ? -1 : 1;
+                if (a.Finished && b.Finished) return a.FinishMs.CompareTo(b.FinishMs);
+                if (a.Checkpoint != b.Checkpoint) return b.Checkpoint.CompareTo(a.Checkpoint);
+                return a.DistToNext.CompareTo(b.DistToNext);
+            });
+            for (int i = 0; i < Standings.Count; i++)
+            {
+                if (Standings[i].Guid == Session.MyGuid) { Position = i + 1; break; }
+            }
+        }
+
+        private static string Ordinal(int rank) => rank switch
+        {
+            1 => "1ST",
+            2 => "2ND",
+            3 => "3RD",
+            _ => $"{rank}TH"
+        };
+
         private static void CompleteRaceWin()
         {
             if (_payoutSettled) return;
@@ -1350,12 +1983,49 @@ namespace NightRunnersOnline.Game
             {
                 w.Write(RaceId);
                 w.Write(ms);
-            }, OpponentGuid, reliable: true);
+            }, IsGroupRace ? null : OpponentGuid, reliable: true);
+
+            GameModes.OnTrackTimeCompleted(string.IsNullOrEmpty(_pendingRouteId) ? RouteName : _pendingRouteId, ElapsedTime, Session.MyName);
+
+            if (IsGroupRace)
+            {
+                for (int i = 0; i < _participants.Count; i++)
+                {
+                    if (_participants[i].Guid == Session.MyGuid)
+                    {
+                        _participants[i].Finished = true;
+                        _participants[i].FinishMs = ms;
+                        _participants[i].Checkpoint = _checkpoints.Count;
+                        _participants[i].DistToNext = 0f;
+                        break;
+                    }
+                }
+                UpdateStandings();
+
+                if (string.IsNullOrEmpty(_groupWinnerGuid))
+                {
+                    _groupWinnerGuid = Session.MyGuid;
+                    _groupWinnerName = Session.MyName;
+                    _groupWinnerMs = ms;
+                    int ret = GroupWinnerTotalReturn(Wager, ParticipantCount);
+                    if (ret > 0 && _wagerEscrowed) ChangeMoney(ret);
+                    ShowResult(true, false, $"1ST PLACE — VICTORY!",
+                        Wager > 0
+                            ? $"Time {FormatTime(ElapsedTime)}  |  +¥{GroupWinnerNetProfit(Wager, ParticipantCount):N0} (+10% pot bonus!)"
+                            : $"Time {FormatTime(ElapsedTime)}  ({ParticipantCount} racers)");
+                }
+                else
+                {
+                    ShowResult(false, false, $"{Ordinal(Position)} PLACE",
+                        Wager > 0
+                            ? $"Time {FormatTime(ElapsedTime)}  |  1st: {_groupWinnerName}  |  -¥{Wager:N0}"
+                            : $"Time {FormatTime(ElapsedTime)}  |  1st: {_groupWinnerName}");
+                }
+                return;
+            }
 
             if (Wager > 0 && _wagerEscrowed)
                 ChangeMoney(WinnerTotalReturn(Wager));
-
-            GameModes.OnTrackTimeCompleted(string.IsNullOrEmpty(_pendingRouteId) ? RouteName : _pendingRouteId, ElapsedTime, Session.MyName);
 
             ShowResult(true, false, "VICTORY!",
                 Wager > 0

@@ -32,12 +32,18 @@ namespace NightRunnersOnline.UI
         private static bool _dragging;
         private static bool _wasInviteShowing;
 
-        // Race challenge panel state
+        // Race challenge panel state (1v1 + 2–8 player Group Race!)
         private static bool _racePanelOpen;
         private static string _raceTargetGuid = "";
         private static string _raceTargetName = "";
         private static string _raceWagerField = "100000";
         private static int _raceRouteIdx;
+
+        private static bool _groupRacePanelOpen;
+        private static readonly System.Collections.Generic.HashSet<string> _groupSelectedGuids = new();
+        private static string _groupWagerField = "100000";
+        private static int _groupRouteIdx;
+        private static Vector2 _groupPlayersScroll;
 
         // Donation / Gift panel state & right-side toast notifications
         private static bool _giftPanelOpen;
@@ -171,7 +177,7 @@ namespace NightRunnersOnline.UI
         public static void Toggle()
         {
             Visible = !Visible;
-            if (!Visible) { _racePanelOpen = false; _giftPanelOpen = false; }
+            if (!Visible) { _racePanelOpen = false; _groupRacePanelOpen = false; _giftPanelOpen = false; }
             Session.Log.LogInfo("Menu: " + (Visible ? "open" : "closed"));
             try
             {
@@ -189,8 +195,8 @@ namespace NightRunnersOnline.UI
                         || (Input.GetKeyDown(KeyCode.JoystickButton9) && Input.GetKey(KeyCode.JoystickButton8));
             if (Input.GetKeyDown(KeyCode.F8) || (padMenu && !Visible)) Toggle();
 
-            // Temporarily unlock mouse cursor while a race invite popup is active
-            bool inviteShowing = RaceManager.Phase == RacePhase.IncomingInvite;
+            // Temporarily unlock mouse cursor while an unanswered race invite popup is active
+            bool inviteShowing = RaceManager.Phase == RacePhase.IncomingInvite && !RaceManager.LocalAcceptedGroup;
             if (inviteShowing != _wasInviteShowing)
             {
                 _wasInviteShowing = inviteShowing;
@@ -635,8 +641,28 @@ namespace NightRunnersOnline.UI
             return cy;
         }
 
+        private static void OpenGroupRaceSetup()
+        {
+            RaceManager.RefreshRoutes();
+            _groupSelectedGuids.Clear();
+            foreach (var kv in Session.Players)
+            {
+                if (kv.Key != Session.MyGuid) _groupSelectedGuids.Add(kv.Key);
+            }
+            _groupRouteIdx = Mathf.Clamp(_groupRouteIdx, 0, Mathf.Max(0, RaceManager.Routes.Count - 1));
+            _racePanelOpen = false;
+            _giftPanelOpen = false;
+            _groupRacePanelOpen = true;
+            _sessionTab = 0;
+        }
+
         private void DrawSession(float left, float y, float width)
         {
+            if (_groupRacePanelOpen)
+            {
+                DrawGroupRacePanel(left, y, width);
+                return;
+            }
             if (_racePanelOpen)
             {
                 DrawRaceChallengePanel(left, y, width);
@@ -737,42 +763,48 @@ namespace NightRunnersOnline.UI
 
             // Pure hosting/session controls row
             float btnX = left;
-            if (NeonButton(new Rect(btnX, y, 78, 28), "LEAVE", ColRedDark, ColRed, fontSize: 10))
-                Transport.Leave();
-            btnX += 84;
+            if (NeonButton(new Rect(btnX, y, 108, 28), "GROUP RACE", ColAmberDark, ColAmber, fontSize: 10))
+                OpenGroupRaceSetup();
+            btnX += 114;
             if (Session.State == SessionState.Hosting)
             {
-                if (NeonButton(new Rect(btnX, y, 114, 28),
+                if (NeonButton(new Rect(btnX, y, 100, 28),
                     Session.IsPublic ? "PUBLIC: ON" : "PUBLIC: OFF",
                     ColCardAlt, Session.IsPublic ? ColGreen : ColMuted, Session.IsPublic, 9))
                     Transport.SetPublic(!Session.IsPublic);
-                btnX += 120;
+                btnX += 106;
             }
             if (Session.IsLocalLeader)
             {
                 bool traf = TrafficSync.TrafficEnabled;
-                if (NeonButton(new Rect(btnX, y, 110, 28), traf ? "TRAFFIC: ON" : "TRAFFIC: OFF",
+                if (NeonButton(new Rect(btnX, y, 102, 28), traf ? "TRAFFIC: ON" : "TRAFFIC: OFF",
                     ColCardAlt, traf ? ColCyan : ColAmber, traf, 9))
                 {
                     TrafficSync.SetTrafficEnabled(!traf, notify: true);
                     CarExtrasSync.BroadcastRoomSettings();
                 }
-                btnX += 116;
+                btnX += 108;
             }
             bool meet = CarExtrasSync.CarMeetNoCollision;
-            if (NeonButton(new Rect(btnX, y, 128, 28), meet ? "CAR MEET: GHOST" : "CAR MEET: SOLID",
+            if (NeonButton(new Rect(btnX, y, 122, 28), meet ? "CAR MEET: GHOST" : "CAR MEET: SOLID",
                 ColCardAlt, meet ? ColGreen : ColMuted, meet, 9))
             {
                 CarExtrasSync.SetCarMeetNoCollision(!meet, broadcast: Session.IsLocalLeader);
             }
-            btnX += 134;
+            btnX += 128;
             if (RaceManager.IsBusy)
             {
                 float remW = Mathf.Max(82f, left + width - btnX);
                 if (NeonButton(new Rect(btnX, y, remW, 28),
                     RaceManager.Phase == RacePhase.Racing ? "FORFEIT" : "CANCEL",
-                    ColAmberDark, ColAmber, fontSize: 9))
+                    ColRedDark, ColRed, fontSize: 9))
                     RaceManager.CancelOrForfeit();
+            }
+            else
+            {
+                float remW = Mathf.Max(78f, left + width - btnX);
+                if (NeonButton(new Rect(btnX, y, remW, 28), "LEAVE", ColRedDark, ColRed, fontSize: 10))
+                    Transport.Leave();
             }
             y += 36;
 
@@ -807,16 +839,10 @@ namespace NightRunnersOnline.UI
 
             if (inSession)
             {
-                float gw = (w - 16) / 3f;
-                if (NeonButton(new Rect(x, cy, gw, 28), $"GROUP RACE INVITE (¥{_groupWager:N0})", ColAmberDark, ColAmber, fontSize: 9))
-                {
-                    RaceManager.RefreshRoutes();
-                    string rid = RaceManager.Routes.Count > 0 ? RaceManager.Routes[0].Id : CustomTrackBuilder.DragId;
-                    GameModes.HostGroupRace(rid, _groupWager);
-                }
-                if (NeonButton(new Rect(x + gw + 8, cy, gw, 28), "LAUNCH GROUP RACE", ColGreenDark, ColGreen, fontSize: 9))
-                    GameModes.LaunchGroupRaceNow();
-                if (NeonButton(new Rect(x + (gw + 8) * 2, cy, gw, 28), "STOP ACTIVE MODE", ColRedDark, ColRed, fontSize: 9))
+                float gw = (w - 8) / 2f;
+                if (NeonButton(new Rect(x, cy, gw, 28), "SETUP GROUP RACE (2–8 PLAYERS)", ColAmberDark, ColAmber, fontSize: 10))
+                    OpenGroupRaceSetup();
+                if (NeonButton(new Rect(x + gw + 8, cy, gw, 28), "STOP ACTIVE MODE", ColRedDark, ColRed, fontSize: 10))
                     GameModes.StopActiveMode();
                 cy += 36;
             }
@@ -1065,6 +1091,126 @@ namespace NightRunnersOnline.UI
                 GUI.Label(new Rect(x + 252, cy + 6, w - 252, 20),
                     syncAll ? "Forcing your weather for everyone" : "Players pick their own weather", _mutedStyle);
             }
+        }
+
+        private void DrawGroupRacePanel(float left, float y, float width)
+        {
+            DrawCard(new Rect(left, y, width, 404), ColCard, ColAmber * 0.85f);
+            float x = left + 16;
+            float w = width - 32;
+            float cy = y + 10;
+
+            var hs = new GUIStyle(_titleStyle) { fontSize = 14 };
+            hs.normal.textColor = ColAmber;
+            GUI.Label(new Rect(x, cy, 340, 22), "GROUP RACE SETUP (2–8 PLAYERS • 20s INVITE)", hs);
+
+            if (NeonButton(new Rect(x + w - 156, cy, 74, 22), "ALL", ColCyanDark, ColCyan, fontSize: 10))
+            {
+                _groupSelectedGuids.Clear();
+                foreach (var kv in Session.Players)
+                    if (kv.Key != Session.MyGuid) _groupSelectedGuids.Add(kv.Key);
+            }
+            if (NeonButton(new Rect(x + w - 76, cy, 76, 22), "CLEAR", ColCardAlt, ColMuted, fontSize: 10))
+                _groupSelectedGuids.Clear();
+            cy += 28;
+
+            // Step 1: Select Players (2-column checkboxes)
+            var others = new System.Collections.Generic.List<PlayerInfo>();
+            foreach (var p in Session.Players.Values)
+                if (p != null && p.Guid != Session.MyGuid) others.Add(p);
+
+            // Prune disconnected players from selection
+            _groupSelectedGuids.RemoveWhere(g => !Session.Players.ContainsKey(g) || g == Session.MyGuid);
+
+            GUI.Label(new Rect(x, cy, w, 18), $"1. SELECT PLAYERS ({_groupSelectedGuids.Count} SELECTED  •  TOTAL WITH YOU: {_groupSelectedGuids.Count + 1}/8):", _mutedStyle);
+            cy += 20;
+
+            var pView = new Rect(x, cy, w, 74);
+            DrawCard(pView, new Color(0.05f, 0.06f, 0.10f, 0.85f), ColBorder);
+            if (others.Count == 0)
+            {
+                GUI.Label(new Rect(pView.x + 12, pView.y + 26, pView.width - 24, 22), "No other players in room yet — invite friends first!", _mutedStyle);
+            }
+            else
+            {
+                int rows = (others.Count + 1) / 2;
+                var pContent = new Rect(0, 0, pView.width - 22, Mathf.Max(pView.height - 6, rows * 32 + 6));
+                _groupPlayersScroll = GUI.BeginScrollView(new Rect(pView.x + 4, pView.y + 4, pView.width - 8, pView.height - 8), _groupPlayersScroll, pContent);
+                float colW = (pContent.width - 8) / 2f;
+                for (int i = 0; i < others.Count; i++)
+                {
+                    var p = others[i];
+                    int r = i / 2;
+                    int c = i % 2;
+                    bool sel = _groupSelectedGuids.Contains(p.Guid);
+                    string mark = sel ? "[✓] " : "[  ] ";
+                    if (NeonButton(new Rect(c * (colW + 6), r * 32, colW, 28), $"{mark}{p.Name}", ColCardAlt, sel ? ColGreen : ColMuted, sel, 10))
+                    {
+                        if (sel) _groupSelectedGuids.Remove(p.Guid);
+                        else _groupSelectedGuids.Add(p.Guid);
+                    }
+                }
+                GUI.EndScrollView();
+            }
+            cy += 80;
+
+            // Step 2: Wager per player + Pot preview
+            int.TryParse((_groupWagerField ?? "0").Replace(",", "").Replace(" ", ""), out int curWager);
+            if (curWager < 0) curWager = 0;
+            int totalRacers = Math.Max(2, _groupSelectedGuids.Count + 1);
+            GUI.Label(new Rect(x, cy, 110, 24), "2. WAGER (¥):", _mutedStyle);
+            _groupWagerField = DarkTextField(new Rect(x + 96, cy, 130, 24), _groupWagerField, 12);
+            var potS = new GUIStyle(_labelStyle) { fontSize = 11, alignment = TextAnchor.MiddleRight };
+            potS.normal.textColor = ColGreen;
+            GUI.Label(new Rect(x + 232, cy, w - 232, 24),
+                $"POT: ¥{curWager * totalRacers:N0}  |  1ST WIN: +¥{RaceManager.GroupWinnerNetProfit(curWager, totalRacers):N0} (+10%)", potS);
+            cy += 30;
+
+            int[] presets = { 0, 50000, 100000, 250000, 500000, 1000000 };
+            string[] labels = { "¥0", "¥50K", "¥100K", "¥250K", "¥500K", "¥1M" };
+            float pw = (w - 30) / 6f;
+            for (int i = 0; i < presets.Length; i++)
+            {
+                bool sel = _groupWagerField == presets[i].ToString();
+                if (NeonButton(new Rect(x + i * (pw + 6), cy, pw, 24), labels[i], ColCardAlt, ColAmber, sel, 10))
+                    _groupWagerField = presets[i].ToString();
+            }
+            cy += 30;
+
+            // Step 3: Select Track / Map
+            GUI.Label(new Rect(x, cy, 240, 20), "3. SELECT TRACK / MAP:", _mutedStyle);
+            if (NeonButton(new Rect(x + w - 116, cy, 116, 20), "REFRESH", ColCardAlt, ColCyan, fontSize: 9))
+                RaceManager.RefreshRoutes();
+            cy += 24;
+
+            var routes = RaceManager.Routes;
+            var view = new Rect(x, cy, w, 114);
+            var content = new Rect(0, 0, w - 18, Mathf.Max(114, routes.Count * 30 + 6));
+            _scroll = GUI.BeginScrollView(view, _scroll, content);
+            for (int i = 0; i < routes.Count; i++)
+            {
+                bool selected = i == _groupRouteIdx;
+                Color acc = routes[i].IsCustom ? ColCyan : ColAmber;
+                if (NeonButton(new Rect(0, i * 30, content.width - 4, 26), routes[i].DisplayName, ColCardAlt, acc, selected, 10))
+                    _groupRouteIdx = i;
+            }
+            GUI.EndScrollView();
+            cy = view.yMax + 10;
+
+            // Step 4: Send Invite (20s)
+            if (NeonButton(new Rect(x, cy, 260, 34), $"SEND GROUP INVITE ({_groupSelectedGuids.Count} PLAYERS)", ColAmberDark, ColAmber, fontSize: 12))
+            {
+                var list = new System.Collections.Generic.List<string>(_groupSelectedGuids);
+                RaceManager.SendGroupInvite(list, curWager, _groupRouteIdx);
+                if (RaceManager.Phase == RacePhase.WaitingAccept)
+                {
+                    _groupRacePanelOpen = false;
+                    Visible = false;
+                    try { Cursor.lockState = CursorLockMode.Locked; } catch { }
+                }
+            }
+            if (NeonButton(new Rect(x + 272, cy, 110, 34), "BACK", ColCardAlt, ColMuted, fontSize: 11))
+                _groupRacePanelOpen = false;
         }
 
         private void DrawRaceChallengePanel(float left, float y, float width)
@@ -1321,38 +1467,86 @@ namespace NightRunnersOnline.UI
 
             if (RaceManager.Phase == RacePhase.WaitingAccept)
             {
-                var box = new Rect(sw * 0.5f - 220, 36, 440, 74);
+                bool isGrp = RaceManager.IsGroupRace;
+                var box = new Rect(sw * 0.5f - 240, 32, 480, isGrp ? 98 : 74);
                 DrawCard(box, ColBg, ColAmber);
                 Fill(new Rect(box.x, box.y, box.width, 3), ColAmber);
                 var st = new GUIStyle(_centerStyle) { fontSize = 15, fontStyle = FontStyle.Bold };
                 st.normal.textColor = ColAmber;
-                GUI.Label(new Rect(box.x, box.y + 10, box.width, 26), $"WAITING FOR {RaceManager.OpponentName.ToUpperInvariant()}...", st);
-                st.fontSize = 12; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColText;
-                GUI.Label(new Rect(box.x, box.y + 38, box.width, 24),
-                    $"¥{RaceManager.Wager:N0}   •   {RaceManager.RouteName}   •   {RaceManager.InviteSecondsLeft:0}s", st);
+                if (isGrp)
+                {
+                    GUI.Label(new Rect(box.x, box.y + 8, box.width, 24),
+                        $"GROUP RACE INVITE  —  {RaceManager.GroupAcceptedCount}/{RaceManager.GroupInvitedTotal} ACCEPTED", st);
+                    st.fontSize = 12; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColText;
+                    GUI.Label(new Rect(box.x, box.y + 34, box.width, 22),
+                        $"¥{RaceManager.Wager:N0}/player   •   {RaceManager.RouteName}   •   AUTO-START IN {RaceManager.InviteSecondsLeft:0}s", st);
+                    st.fontSize = 11; st.fontStyle = FontStyle.Bold;
+                    st.normal.textColor = RaceManager.GroupAcceptedCount >= 2 ? ColGreen : ColMuted;
+                    GUI.Label(new Rect(box.x, box.y + 62, box.width, 22),
+                        RaceManager.GroupAcceptedCount >= 2
+                            ? "[ENTER] LAUNCH NOW   •   [BACKSPACE] CANCEL"
+                            : "Waiting for players to accept...   •   [BACKSPACE] CANCEL", st);
+                }
+                else
+                {
+                    GUI.Label(new Rect(box.x, box.y + 10, box.width, 26), $"WAITING FOR {RaceManager.OpponentName.ToUpperInvariant()}...", st);
+                    st.fontSize = 12; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColText;
+                    GUI.Label(new Rect(box.x, box.y + 38, box.width, 24),
+                        $"¥{RaceManager.Wager:N0}   •   {RaceManager.RouteName}   •   {RaceManager.InviteSecondsLeft:0}s", st);
+                }
             }
             else if (RaceManager.Phase == RacePhase.IncomingInvite)
             {
-                var box = new Rect(sw * 0.5f - 250, sh * 0.20f, 500, 152);
-                DrawCard(box, ColBg, ColAmber);
-                Fill(new Rect(box.x, box.y, box.width, 4), ColAmber);
-                var st = new GUIStyle(_centerStyle) { fontSize = 19, fontStyle = FontStyle.Bold };
-                st.normal.textColor = ColAmber;
-                GUI.Label(new Rect(box.x, box.y + 12, box.width, 28),
-                    $"RACE CHALLENGE FROM {RaceManager.OpponentName.ToUpperInvariant()}", st);
+                if (RaceManager.IsGroupRace && RaceManager.LocalAcceptedGroup)
+                {
+                    var box = new Rect(sw * 0.5f - 230, 32, 460, 72);
+                    DrawCard(box, ColBg, ColGreen);
+                    Fill(new Rect(box.x, box.y, box.width, 3), ColGreen);
+                    var st = new GUIStyle(_centerStyle) { fontSize = 15, fontStyle = FontStyle.Bold };
+                    st.normal.textColor = ColGreen;
+                    GUI.Label(new Rect(box.x, box.y + 10, box.width, 24),
+                        $"GROUP RACE ACCEPTED! ({RaceManager.GroupAcceptedCount}/{RaceManager.GroupInvitedTotal} READY)", st);
+                    st.fontSize = 12; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColText;
+                    GUI.Label(new Rect(box.x, box.y + 38, box.width, 22),
+                        $"Teleporting to {RaceManager.RouteName} when timer ends...", st);
+                }
+                else
+                {
+                    var box = new Rect(sw * 0.5f - 260, sh * 0.19f, 520, 158);
+                    DrawCard(box, ColBg, ColAmber);
+                    Fill(new Rect(box.x, box.y, box.width, 4), ColAmber);
+                    var st = new GUIStyle(_centerStyle) { fontSize = 18, fontStyle = FontStyle.Bold };
+                    st.normal.textColor = ColAmber;
+                    GUI.Label(new Rect(box.x, box.y + 12, box.width, 28),
+                        RaceManager.IsGroupRace
+                            ? $"GROUP RACE INVITE FROM {RaceManager.OpponentName.ToUpperInvariant()}"
+                            : $"RACE CHALLENGE FROM {RaceManager.OpponentName.ToUpperInvariant()}", st);
 
-                st.fontSize = 15; st.normal.textColor = ColGreen;
-                GUI.Label(new Rect(box.x, box.y + 44, box.width, 24),
-                    $"WAGER: ¥{RaceManager.Wager:N0}   •   WIN: +¥{RaceManager.WinnerNetProfit(RaceManager.Wager):N0} (+10%)", st);
+                    st.fontSize = 14; st.normal.textColor = ColGreen;
+                    if (RaceManager.IsGroupRace)
+                    {
+                        int pot = RaceManager.Wager * Math.Max(2, RaceManager.GroupInvitedTotal);
+                        GUI.Label(new Rect(box.x, box.y + 44, box.width, 24),
+                            $"WAGER: ¥{RaceManager.Wager:N0}   •   UP TO ¥{pot:N0} POT (+10% BONUS)", st);
+                    }
+                    else
+                    {
+                        GUI.Label(new Rect(box.x, box.y + 44, box.width, 24),
+                            $"WAGER: ¥{RaceManager.Wager:N0}   •   WIN: +¥{RaceManager.WinnerNetProfit(RaceManager.Wager):N0} (+10%)", st);
+                    }
 
-                st.fontSize = 12; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColCyan;
-                GUI.Label(new Rect(box.x, box.y + 70, box.width, 22),
-                    $"{RaceManager.RouteName}    •    {RaceManager.InviteSecondsLeft:0}s LEFT", st);
+                    st.fontSize = 12; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColCyan;
+                    string extra = RaceManager.IsGroupRace
+                        ? $"   •   READY {RaceManager.GroupAcceptedCount}/{RaceManager.GroupInvitedTotal}"
+                        : "";
+                    GUI.Label(new Rect(box.x, box.y + 72, box.width, 22),
+                        $"{RaceManager.RouteName}{extra}   •   {RaceManager.InviteSecondsLeft:0}s LEFT", st);
 
-                if (NeonButton(new Rect(box.x + 28, box.y + 102, 210, 36), "[Y] ACCEPT RACE", ColGreenDark, ColGreen, fontSize: 13))
-                    RaceManager.AcceptInvite();
-                if (NeonButton(new Rect(box.x + 262, box.y + 102, 210, 36), "[N] DECLINE", ColRedDark, ColRed, fontSize: 13))
-                    RaceManager.DeclineInvite("declined");
+                    if (NeonButton(new Rect(box.x + 30, box.y + 106, 220, 36), "[Y] ACCEPT RACE", ColGreenDark, ColGreen, fontSize: 13))
+                        RaceManager.AcceptInvite();
+                    if (NeonButton(new Rect(box.x + 270, box.y + 106, 220, 36), "[N] DECLINE", ColRedDark, ColRed, fontSize: 13))
+                        RaceManager.DeclineInvite("declined");
+                }
             }
             else if (RaceManager.Phase == RacePhase.Countdown)
             {
@@ -1370,8 +1564,9 @@ namespace NightRunnersOnline.UI
                 Fill(new Rect(box.x, box.y, box.width, 3), RaceManager.Position == 1 ? ColAmber : ColCyan);
 
                 _raceTitleStyle.normal.textColor = RaceManager.Position == 1 ? ColAmber : ColText;
+                string potTxt = RaceManager.IsGroupRace ? $"POT ¥{RaceManager.GroupPot:N0}" : $"¥{RaceManager.Wager:N0}";
                 GUI.Label(new Rect(box.x, box.y + 8, box.width, 26),
-                    $"P{RaceManager.Position}/2    |    {RaceManager.FormatTime(RaceManager.ElapsedTime)}    |    ¥{RaceManager.Wager:N0}", _raceTitleStyle);
+                    $"P{RaceManager.Position}/{RaceManager.ParticipantCount}    |    {RaceManager.FormatTime(RaceManager.ElapsedTime)}    |    {potTxt}", _raceTitleStyle);
 
                 string dirHint = "";
                 if (RaceManager.TryGetNextCheckpoint(out Vector3 cpPos, out bool isFinish))
@@ -1399,6 +1594,35 @@ namespace NightRunnersOnline.UI
                     _raceSubStyle.normal.textColor = ColCyan;
                     GUI.Label(new Rect(box.x, box.y + 38, box.width, 24),
                         $"CP {Mathf.Min(RaceManager.CheckpointIndex + 1, RaceManager.TotalCheckpoints)}/{RaceManager.TotalCheckpoints}   •   NEXT: {RaceManager.DistanceToNext:0}m", _raceSubStyle);
+                }
+
+                // Live multi-player standings card on the right during 2–8 player Group Races!
+                if (RaceManager.IsGroupRace && RaceManager.Standings.Count > 0)
+                {
+                    int n = Math.Min(8, RaceManager.Standings.Count);
+                    float lbW = 224f;
+                    float lbH = 28f + n * 22f;
+                    var lb = new Rect(sw - lbW - 16f, 150f, lbW, lbH);
+                    DrawCard(lb, new Color(0.04f, 0.05f, 0.09f, 0.86f), ColAmber * 0.75f);
+                    var hdr = new GUIStyle(_badgeStyle) { fontSize = 10, alignment = TextAnchor.MiddleLeft };
+                    hdr.normal.textColor = ColAmber;
+                    GUI.Label(new Rect(lb.x + 10, lb.y + 4, lbW - 20, 18), "LIVE STANDINGS", hdr);
+                    var rowS = new GUIStyle(_labelStyle) { fontSize = 11 };
+                    for (int i = 0; i < n; i++)
+                    {
+                        var stEntry = RaceManager.Standings[i];
+                        bool isMe = stEntry.Guid == Session.MyGuid;
+                        rowS.fontStyle = isMe ? FontStyle.Bold : FontStyle.Normal;
+                        rowS.normal.textColor = stEntry.Forfeited ? ColMuted
+                            : (stEntry.Finished ? ColGreen : (isMe ? ColCyan : (i == 0 ? ColAmber : ColText)));
+                        string rightTag = stEntry.Forfeited ? "DNF"
+                            : (stEntry.Finished ? RaceManager.FormatTime(stEntry.FinishMs / 1000f) : $"CP {stEntry.Checkpoint}");
+                        string nm = stEntry.Name ?? "Player";
+                        if (nm.Length > 13) nm = nm.Substring(0, 13);
+                        GUI.Label(new Rect(lb.x + 10, lb.y + 24 + i * 22, lbW - 70, 20), $"{i + 1}. {nm}", rowS);
+                        var rS = new GUIStyle(rowS) { alignment = TextAnchor.MiddleRight };
+                        GUI.Label(new Rect(lb.x + lbW - 64, lb.y + 24 + i * 22, 54, 20), rightTag, rS);
+                    }
                 }
             }
             else if (RaceManager.Phase == RacePhase.Finished)
@@ -1553,18 +1777,6 @@ namespace NightRunnersOnline.UI
             var old = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
             float sw = Screen.width;
-
-            if (GameModes.GroupInviteActive)
-            {
-                var box = new Rect(sw * 0.5f - 210, 120, 420, 96);
-                DrawCard(box, ColBg, ColAmber);
-                _raceTitleStyle.normal.textColor = ColAmber;
-                GUI.Label(new Rect(box.x, box.y + 8, box.width, 24), $"GROUP RACE INVITE  •  ¥{GameModes.GroupInviteWager:N0}", _raceTitleStyle);
-                if (NeonButton(new Rect(box.x + 24, box.y + 46, 176, 34), "JOIN RACE", ColGreenDark, ColGreen, fontSize: 12))
-                    GameModes.JoinGroupRace();
-                if (NeonButton(new Rect(box.x + 220, box.y + 46, 176, 34), "SKIP", ColRedDark, ColRed, fontSize: 12))
-                    GameModes.DismissGroupInvite();
-            }
 
             if (GameModes.Current == ActiveGameMode.DriftBattle)
             {
