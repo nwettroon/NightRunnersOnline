@@ -3,7 +3,6 @@ bin/
 obj/
 *.dll
 *.pdb
-*.exe
 
 # NuGet & C# temporary files
 project.assets.json
