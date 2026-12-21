@@ -19,6 +19,21 @@ namespace NightRunnersOnline.Voice
         public static bool IsTransmitting { get; private set; }
 
         private static readonly Dictionary<string, DecoderState> Decoders = new();
+        private static readonly Dictionary<string, float> _lastSpokeAt = new();
+
+        public static void FillActiveSpeakers(List<string> outNames)
+        {
+            outNames.Clear();
+            float now = Time.realtimeSinceStartup;
+            if (IsTransmitting && MicLevel > 0.04f)
+                outNames.Add("YOU");
+            foreach (var kv in _lastSpokeAt)
+            {
+                if (now - kv.Value > 0.45f) continue;
+                string name = Session.Players.TryGetValue(kv.Key, out var pi) ? pi.Name : "Player";
+                if (!outNames.Contains(name)) outNames.Add(name);
+            }
+        }
         private static OpusEncoder _encoder;
         private static AudioClip _micClip;
         private static string _device;
@@ -133,8 +148,10 @@ namespace NightRunnersOnline.Voice
 
         public static void Update()
         {
-            WaveOut.Pump();
-            bool transmitting = Enabled && Session.InSession && _encoder != null && (OpenMic || Input.GetKey(PttKey));
+            if (Session.InSession && Decoders.Count > 0)
+                WaveOut.Pump();
+            bool hasPeers = Session.InSession && Session.Players.Count > 1;
+            bool transmitting = Enabled && hasPeers && _encoder != null && (OpenMic || Input.GetKey(PttKey));
             IsTransmitting = transmitting && MicReady;
 
             if (_useWave)
@@ -146,9 +163,10 @@ namespace NightRunnersOnline.Voice
                     return;
                 }
                 WaveIn.Pump();
+                bool needLevel = UI.ModUI.Visible || transmitting;
                 while (WaveIn.Take(FloatBuf, FrameSamples))
                 {
-                    Level(FloatBuf);
+                    if (needLevel) Level(FloatBuf);
                     if (transmitting) Encode(FloatBuf);
                 }
                 return;
@@ -216,6 +234,7 @@ namespace NightRunnersOnline.Voice
                     if (state == null) return;
                 }
                 state.LastPacket = Time.realtimeSinceStartup;
+                _lastSpokeAt[from] = state.LastPacket;
 
                 var decoded = new short[FrameSamples];
                 int samples = state.Decoder.Decode(data, 0, length, decoded, 0, FrameSamples);

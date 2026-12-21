@@ -18,8 +18,11 @@ namespace NightRunnersOnline.Net
         public static Action<string, byte[], int> VoiceReceived;
         public static Action<Op, string, byte[]> RaceReceived; // op, fromGuid, payload
         public static Action<string, byte[]> AppearanceReceived; // fromGuid, payload
+        public static Action<string, uint, ushort, ushort, byte[]> LiveryChunkReceived; // fromGuid, hash, idx, total, chunk
         public static Action<string, int> DonateReceived; // fromGuid, amount
         public static Action<byte> WeatherReceived; // WeatherMode
+        public static Action<byte[]> TrafficReceived; // host-authoritative NPC traffic
+        public static Action<FeatureOp, string, byte[]> FeatureReceived; // subOp, fromGuid, payload
     }
 
     /// <summary>Owns LiteNetLib sockets for hosting and for joining a host.</summary>
@@ -146,6 +149,19 @@ namespace NightRunnersOnline.Net
                         RelayAppearance(ag, payload);
                     }
                     break;
+                case Op.CarLiveryChunk:
+                    if (_peerGuids.TryGetValue(peer, out string lg) && lg != null)
+                    {
+                        uint hash = reader.GetUInt();
+                        ushort idx = reader.GetUShort();
+                        ushort total = reader.GetUShort();
+                        int len = reader.GetUShort();
+                        byte[] chunk = new byte[len];
+                        if (len > 0) reader.GetBytes(chunk, 0, len);
+                        NetEvents.LiveryChunkReceived?.Invoke(lg, hash, idx, total, chunk);
+                        RelayLiveryChunk(lg, hash, idx, total, chunk, 0, len);
+                    }
+                    break;
                 case Op.Donate:
                     if (_peerGuids.TryGetValue(peer, out string dg) && dg != null)
                     {
@@ -199,6 +215,24 @@ namespace NightRunnersOnline.Net
                         {
                             SendRacePacket(dest, op, rg, payload, method);
                         }
+                    }
+                    break;
+                case Op.FeatureMsg:
+                    if (_peerGuids.TryGetValue(peer, out string fg) && fg != null)
+                    {
+                        var subOp = (FeatureOp)reader.GetByte();
+                        string target = reader.GetString();
+                        byte rel = reader.GetByte();
+                        int len = reader.GetUShort();
+                        byte[] payload = new byte[len];
+                        if (len > 0) reader.GetBytes(payload, 0, len);
+                        var method = rel != 0 ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable;
+                        if (string.IsNullOrEmpty(target) || target == Session.MyGuid)
+                            NetEvents.FeatureReceived?.Invoke(subOp, fg, payload);
+                        if (string.IsNullOrEmpty(target))
+                            RelayFeature(subOp, fg, payload, method);
+                        else if (target != Session.MyGuid && _peers.TryGetValue(target, out var fdest))
+                            SendFeaturePacket(fdest, subOp, fg, payload, method);
                     }
                     break;
             }
@@ -391,6 +425,28 @@ namespace NightRunnersOnline.Net
                     NetEvents.AppearanceReceived?.Invoke(from, payload);
                     break;
                 }
+                case Op.CarLiveryChunk:
+                {
+                    string from = reader.GetString();
+                    uint hash = reader.GetUInt();
+                    ushort idx = reader.GetUShort();
+                    ushort total = reader.GetUShort();
+                    int len = reader.GetUShort();
+                    byte[] chunk = new byte[len];
+                    if (len > 0) reader.GetBytes(chunk, 0, len);
+                    NetEvents.LiveryChunkReceived?.Invoke(from, hash, idx, total, chunk);
+                    break;
+                }
+                case Op.FeatureMsg:
+                {
+                    var subOp = (FeatureOp)reader.GetByte();
+                    string from = reader.GetString();
+                    int len = reader.GetUShort();
+                    byte[] payload = new byte[len];
+                    if (len > 0) reader.GetBytes(payload, 0, len);
+                    NetEvents.FeatureReceived?.Invoke(subOp, from, payload);
+                    break;
+                }
                 case Op.Donate:
                 {
                     string from = reader.GetString();
@@ -401,6 +457,14 @@ namespace NightRunnersOnline.Net
                 case Op.Weather:
                     NetEvents.WeatherReceived?.Invoke(reader.GetByte());
                     break;
+                case Op.TrafficSync:
+                {
+                    int len = reader.GetUShort();
+                    byte[] payload = len > 0 ? new byte[len] : Array.Empty<byte>();
+                    if (len > 0) reader.GetBytes(payload, 0, len);
+                    NetEvents.TrafficReceived?.Invoke(payload);
+                    break;
+                }
                 case Op.RaceInvite:
                 case Op.RaceAccept:
                 case Op.RaceDecline:
@@ -521,6 +585,38 @@ namespace NightRunnersOnline.Net
             RelayAppearance(Session.MyGuid, payload);
         }
 
+        private void RelayLiveryChunk(string from, uint hash, ushort idx, ushort total, byte[] chunk, int offset, int count)
+        {
+            var w = new NetDataWriter();
+            w.Put((byte)Op.CarLiveryChunk);
+            w.Put(from);
+            w.Put(hash);
+            w.Put(idx);
+            w.Put(total);
+            w.Put((ushort)count);
+            if (count > 0) w.Put(chunk, offset, count);
+            foreach (var kv in _peers)
+                if (kv.Key != from) kv.Value.Send(w, DeliveryMethod.ReliableOrdered);
+        }
+
+        public void SendLiveryChunk(uint hash, ushort idx, ushort total, byte[] chunk, int offset, int count)
+        {
+            if (!Session.InSession) return;
+            if (Session.State == SessionState.Connected)
+            {
+                var w = new NetDataWriter();
+                w.Put((byte)Op.CarLiveryChunk);
+                w.Put(hash);
+                w.Put(idx);
+                w.Put(total);
+                w.Put((ushort)count);
+                if (count > 0) w.Put(chunk, offset, count);
+                _hostPeer?.Send(w, DeliveryMethod.ReliableOrdered);
+                return;
+            }
+            RelayLiveryChunk(Session.MyGuid, hash, idx, total, chunk, offset, count);
+        }
+
         private void RelayWeather(string from, byte mode)
         {
             var w = new NetDataWriter();
@@ -528,6 +624,57 @@ namespace NightRunnersOnline.Net
             w.Put(mode);
             foreach (var kv in _peers)
                 if (kv.Key != from) kv.Value.Send(w, DeliveryMethod.ReliableOrdered);
+        }
+
+        private static void SendFeaturePacket(NetPeer dest, FeatureOp subOp, string from, byte[] payload, DeliveryMethod method)
+        {
+            var w = new NetDataWriter();
+            w.Put((byte)Op.FeatureMsg);
+            w.Put((byte)subOp);
+            w.Put(from);
+            w.Put((ushort)payload.Length);
+            if (payload.Length > 0) w.Put(payload, 0, payload.Length);
+            dest.Send(w, method);
+        }
+
+        private void RelayFeature(FeatureOp subOp, string from, byte[] payload, DeliveryMethod method)
+        {
+            var w = new NetDataWriter();
+            w.Put((byte)Op.FeatureMsg);
+            w.Put((byte)subOp);
+            w.Put(from);
+            w.Put((ushort)payload.Length);
+            if (payload.Length > 0) w.Put(payload, 0, payload.Length);
+            foreach (var kv in _peers)
+                if (kv.Key != from) kv.Value.Send(w, method);
+        }
+
+        public void SendFeature(FeatureOp subOp, byte[] payload, string to = null, bool reliable = true)
+        {
+            if (!Session.InSession) return;
+            payload ??= Array.Empty<byte>();
+            var method = reliable ? DeliveryMethod.ReliableOrdered : DeliveryMethod.Unreliable;
+            if (Session.State == SessionState.Connected)
+            {
+                var w = new NetDataWriter();
+                w.Put((byte)Op.FeatureMsg);
+                w.Put((byte)subOp);
+                w.Put(to ?? "");
+                w.Put((byte)(reliable ? 1 : 0));
+                w.Put((ushort)payload.Length);
+                if (payload.Length > 0) w.Put(payload, 0, payload.Length);
+                _hostPeer?.Send(w, method);
+                return;
+            }
+            if (!string.IsNullOrEmpty(to))
+            {
+                if (_peers.TryGetValue(to, out var dest))
+                    SendFeaturePacket(dest, subOp, Session.MyGuid, payload, method);
+            }
+            else
+            {
+                RelayFeature(subOp, Session.MyGuid, payload, method);
+            }
         }
 
         public void SendWeather(byte mode)
@@ -543,6 +690,17 @@ namespace NightRunnersOnline.Net
             }
             foreach (var peer in _peers.Values)
                 peer.Send(w, DeliveryMethod.ReliableOrdered);
+        }
+
+        public void SendTraffic(byte[] payload)
+        {
+            if (!Session.InSession || !Session.IsLocalLeader || payload == null || payload.Length == 0) return;
+            var w = new NetDataWriter();
+            w.Put((byte)Op.TrafficSync);
+            w.Put((ushort)payload.Length);
+            w.Put(payload, 0, payload.Length);
+            foreach (var peer in _peers.Values)
+                peer.Send(w, DeliveryMethod.Unreliable);
         }
 
         public void SendDonate(string to, int amount)

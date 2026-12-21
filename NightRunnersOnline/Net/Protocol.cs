@@ -29,7 +29,27 @@ namespace NightRunnersOnline.Net
         RaceCancel = 46,
         CarAppearance = 47,
         Donate = 48,
-        Weather = 49
+        Weather = 49,
+        CarLiveryChunk = 50,
+        TrafficSync = 51,
+        FeatureMsg = 52
+    }
+
+    public enum FeatureOp : byte
+    {
+        QuickChat = 1,
+        CarInteract = 2,
+        RoomSettings = 3,
+        GroupRaceInvite = 4,
+        GroupRaceJoin = 5,
+        GroupRaceStart = 6,
+        GroupRaceProgress = 7,
+        GroupRaceFinish = 8,
+        GroupRaceCancel = 9,
+        DriftScore = 10,
+        TagState = 11,
+        LeaderboardRecord = 12,
+        CarSaveChunk = 13
     }
 
     public enum LeaderActionType : byte
@@ -45,7 +65,8 @@ namespace NightRunnersOnline.Net
         Handbrake = 1,
         Reverse = 2,
         Lights = 4,
-        Drift = 8
+        Drift = 8,
+        BoostFlame = 16
     }
 
     public static class Const
@@ -55,7 +76,7 @@ namespace NightRunnersOnline.Net
         public const int MaxPlayers = 8;
         public const int DefaultPort = 27015;
         public const int PortRange = 8;
-        public const int TickRate = 30;          // state packets per second (smoother racing)
+        public const int TickRate = 45;          // 45 Hz state updates for Forza-smooth high-speed racing (<3 KB/s per player)
         public const int VoiceFrameMs = 20;
         public const int VoiceRate = 48000;
         public const ushort LanQueryPort = 27100;

@@ -42,6 +42,7 @@ namespace NightRunnersOnline.Game
         private const float CityLaneHalfWidth = 1.45f; // fits safely on narrow Tokyo expressway bridges!
 
         public static RacePhase Phase { get; private set; } = RacePhase.Idle;
+        public static bool IsOnCustomTrack => _activeTrack != null;
         public static string RaceId { get; private set; } = "";
         public static string OpponentGuid { get; private set; } = "";
         public static string OpponentName { get; private set; } = "";
@@ -90,6 +91,11 @@ namespace NightRunnersOnline.Game
         private static Vector3 _startPos;
         private static Vector3 _startFwd = Vector3.forward;
         private static Vector3 _countdownPinNetPos;
+        private static Vector3 _countdownPinTrackLocal;
+        private static bool _countdownRoadFound;
+        private static float _countdownExtraWaitUntil;
+        private static float _nextZoneRefreshAt;
+        private static float _nextGpsVisualAt;
 
         // Opponent live race progress
         private static int _oppCheckpoint;
@@ -152,6 +158,24 @@ namespace NightRunnersOnline.Game
             Routes.Clear();
             // Custom procedural neon sky tracks (completely separate from the game's map!)
             Routes.AddRange(CustomTrackBuilder.GetTrackOptions());
+
+            // Player-recorded custom routes saved in ModConfig
+            for (int i = 0; i < ModConfig.CustomRoutes.Count; i++)
+            {
+                var cr = ModConfig.CustomRoutes[i];
+                if (cr == null || cr.Points.Count < 2) continue;
+                var localCps = new List<Vector3>(cr.Points.Count);
+                for (int j = 0; j < cr.Points.Count; j++)
+                    localCps.Add(LocalCar.ToLocalPos(cr.Points[j]));
+                Routes.Add(new RaceRouteOption
+                {
+                    Id = $"user_route_{i}",
+                    DisplayName = $"[CUSTOM] {cr.Name} ({localCps.Count} CPs)",
+                    IsSprint = false,
+                    IsCustom = false,
+                    Checkpoints = localCps
+                });
+            }
 
             // Always provide instant sprints that work anywhere on the map
             Routes.Add(new RaceRouteOption
@@ -740,6 +764,7 @@ namespace NightRunnersOnline.Game
 
             _countdownEnd = Time.realtimeSinceStartup + CountdownSec;
             CountdownRemaining = CountdownSec;
+            _nextGpsVisualAt = 0f;
             Phase = RacePhase.Countdown;
         }
 
@@ -768,42 +793,86 @@ namespace NightRunnersOnline.Game
             return found;
         }
 
+        internal static void ForceLoadCityRoadCollidersNear(Vector3 localPos)
+        {
+            var ds = LocalCar.DrivingScene;
+            if (!LocalCar.Alive(ds)) return;
+            try { ds.refreshSceneZones(); } catch { }
+            try
+            {
+                var zones = ds.sceneZones_all;
+                if (zones == null) return;
+                for (int i = 0; i < zones.Length; i++)
+                {
+                    var sz = zones[i];
+                    if (!LocalCar.Alive(sz) || sz.transform == null) continue;
+                    if (Vector3.Distance(sz.transform.position, localPos) >= 750f) continue;
+                    if (!sz.chunkIsLoaded_COLLIDERS && !sz.startedLoad_COLLIDERS)
+                    {
+                        try { sz.StartLoadChunk_localCall_COLLIDERS(0); } catch { }
+                    }
+                }
+            }
+            catch { }
+        }
+
         private static void TeleportToStart(float laneSign)
         {
             var car = LocalCar.Car;
             if (!LocalCar.Alive(car)) return;
             try
             {
+                CustomTrackBuilder.EnsureCarCollidesWithRoadLayer(car, CustomTrackBuilder.GetRoadLayer());
                 Vector3 right = Vector3.Cross(Vector3.up, _startFwd).normalized;
                 Vector3 localStart = LocalCar.ToLocalPos(_startPos);
                 Vector3 lanePos;
+                bool keepKinematic = false;
 
-                if (_activeTrack != null)
+                if (_activeTrack != null && LocalCar.Alive(_activeTrack.Root))
                 {
-                    // Sky tracks are 25m-28m wide with top surface at exact localStart.y
+                    // Sky tracks are 25m-28m wide with top surface at exact root-relative StartLocalOffset
+                    localStart = _activeTrack.Root.transform.TransformPoint(_activeTrack.StartLocalOffset);
                     lanePos = localStart + right * (SkyLaneHalfWidth * laneSign) + Vector3.up * 0.65f;
+                    _countdownPinTrackLocal = _activeTrack.Root.transform.InverseTransformPoint(lanePos);
+                    _countdownRoadFound = true;
                 }
                 else
                 {
+                    ForceLoadCityRoadCollidersNear(localStart);
+
                     // On city roads/bridges, verify side-by-side lane actually hits the same deck height!
                     bool hasCenter = TryHitSolidRoad(localStart, car.transform, out RaycastHit centerHit);
                     Vector3 sideCandidate = localStart + right * (CityLaneHalfWidth * laneSign);
                     bool hasSide = TryHitSolidRoad(sideCandidate, car.transform, out RaycastHit sideHit);
-                    bool bridgeTooNarrow = !hasSide || (hasCenter && sideHit.point.y < centerHit.point.y - 2.5f);
 
-                    if (bridgeTooNarrow)
+                    if (!hasCenter && !hasSide)
                     {
-                        // Single-file staggered start so neither car falls off a narrow overpass!
+                        // Streamed city road colliders haven't loaded yet — hold kinematic in air instead of dropping into void!
+                        _countdownRoadFound = false;
+                        _countdownExtraWaitUntil = Time.realtimeSinceStartup + CountdownSec + 4.5f;
+                        _nextZoneRefreshAt = Time.realtimeSinceStartup + 0.35f;
                         float backOffset = laneSign > 0f ? -6.0f : 0f;
-                        Vector3 linePos = localStart + _startFwd * backOffset;
-                        float y = TryHitSolidRoad(linePos, car.transform, out RaycastHit lineHit)
-                            ? lineHit.point.y + 0.35f
-                            : (hasCenter ? centerHit.point.y + 0.35f : localStart.y + 0.45f);
-                        lanePos = new Vector3(linePos.x, y, linePos.z);
+                        lanePos = localStart + _startFwd * backOffset + Vector3.up * 1.2f;
+                        keepKinematic = true;
                     }
                     else
                     {
-                        lanePos = new Vector3(sideCandidate.x, sideHit.point.y + 0.35f, sideCandidate.z);
+                        _countdownRoadFound = true;
+                        bool bridgeTooNarrow = !hasSide || (hasCenter && sideHit.point.y < centerHit.point.y - 2.5f);
+                        if (bridgeTooNarrow)
+                        {
+                            // Single-file staggered start so neither car falls off a narrow overpass!
+                            float backOffset = laneSign > 0f ? -6.0f : 0f;
+                            Vector3 linePos = localStart + _startFwd * backOffset;
+                            float y = TryHitSolidRoad(linePos, car.transform, out RaycastHit lineHit)
+                                ? lineHit.point.y + 0.35f
+                                : (hasCenter ? centerHit.point.y + 0.35f : localStart.y + 0.45f);
+                            lanePos = new Vector3(linePos.x, y, linePos.z);
+                        }
+                        else
+                        {
+                            lanePos = new Vector3(sideCandidate.x, sideHit.point.y + 0.35f, sideCandidate.z);
+                        }
                     }
                 }
 
@@ -813,12 +882,13 @@ namespace NightRunnersOnline.Game
                 var rb = car.rigid;
                 if (rb != null)
                 {
-                    rb.isKinematic = false;
+                    rb.isKinematic = keepKinematic;
                     rb.velocity = Vector3.zero;
                     rb.angularVelocity = Vector3.zero;
-                    rb.WakeUp();
+                    if (!keepKinematic) rb.WakeUp();
                 }
                 Physics.SyncTransforms();
+                if (keepKinematic) ForceLoadCityRoadCollidersNear(lanePos);
             }
             catch (Exception e) { Session.Log?.LogWarning("TeleportToStart: " + e.Message); }
         }
@@ -956,11 +1026,15 @@ namespace NightRunnersOnline.Game
             if (!LocalCar.Alive(car)) return;
             try
             {
-                car.transform.position = LocalCar.ToLocalPos(_returnNetPos) + Vector3.up * 0.5f;
+                Vector3 retPos = LocalCar.ToLocalPos(_returnNetPos);
+                ForceLoadCityRoadCollidersNear(retPos);
+                float y = TryHitSolidRoad(retPos, car.transform, out RaycastHit hit) ? hit.point.y + 0.4f : retPos.y + 0.5f;
+                car.transform.position = new Vector3(retPos.x, y, retPos.z);
                 car.transform.rotation = _returnRot;
                 var rb = car.rigid;
                 if (rb != null)
                 {
+                    rb.isKinematic = false;
                     rb.velocity = Vector3.zero;
                     rb.angularVelocity = Vector3.zero;
                 }
@@ -1017,26 +1091,79 @@ namespace NightRunnersOnline.Game
                 {
                     try
                     {
-                        Vector3 pinLocal = LocalCar.ToLocalPos(_countdownPinNetPos);
-                        Vector3 cur = car.transform.position;
-                        float minY = LocalCar.ToLocalPos(_startPos).y + 0.25f;
-                        car.transform.position = new Vector3(pinLocal.x, Mathf.Max(cur.y, minY), pinLocal.z);
-                        car.transform.rotation = Quaternion.LookRotation(_startFwd, Vector3.up);
+                        bool onSky = _activeTrack != null && LocalCar.Alive(_activeTrack.Root);
+                        Vector3 pinLocal = onSky
+                            ? _activeTrack.Root.transform.TransformPoint(_countdownPinTrackLocal)
+                            : LocalCar.ToLocalPos(_countdownPinNetPos);
                         var rb = car.rigid;
-                        if (rb != null)
+
+                        if (!onSky && !_countdownRoadFound)
                         {
-                            rb.velocity = new Vector3(0f, Mathf.Clamp(rb.velocity.y, -4f, 0f), 0f);
-                            rb.angularVelocity = Vector3.zero;
+                            if (rb != null)
+                            {
+                                rb.isKinematic = true;
+                                rb.velocity = Vector3.zero;
+                                rb.angularVelocity = Vector3.zero;
+                            }
+                            car.transform.position = pinLocal;
+                            car.transform.rotation = Quaternion.LookRotation(_startFwd, Vector3.up);
+                            Physics.SyncTransforms();
+
+                            if (now >= _nextZoneRefreshAt)
+                            {
+                                _nextZoneRefreshAt = now + 0.35f;
+                                ForceLoadCityRoadCollidersNear(pinLocal);
+                            }
+
+                            if (TryHitSolidRoad(pinLocal + Vector3.up * 10f, car.transform, out RaycastHit hit))
+                            {
+                                pinLocal.y = hit.point.y + 0.35f;
+                                _countdownPinNetPos = LocalCar.ToNetworkPos(pinLocal);
+                                _countdownRoadFound = true;
+                                car.transform.position = pinLocal;
+                                if (rb != null)
+                                {
+                                    rb.isKinematic = false;
+                                    rb.velocity = Vector3.zero;
+                                    rb.angularVelocity = Vector3.zero;
+                                    rb.WakeUp();
+                                }
+                                Physics.SyncTransforms();
+                            }
+                        }
+                        else
+                        {
+                            Vector3 cur = car.transform.position;
+                            float minY = onSky
+                                ? _activeTrack.Root.transform.TransformPoint(_activeTrack.StartLocalOffset).y + 0.25f
+                                : LocalCar.ToLocalPos(_startPos).y + 0.25f;
+                            car.transform.position = new Vector3(pinLocal.x, Mathf.Max(cur.y, minY), pinLocal.z);
+                            car.transform.rotation = Quaternion.LookRotation(_startFwd, Vector3.up);
+                            if (rb != null)
+                            {
+                                rb.isKinematic = false;
+                                rb.velocity = new Vector3(0f, Mathf.Clamp(rb.velocity.y, -4f, 0f), 0f);
+                                rb.angularVelocity = Vector3.zero;
+                            }
                         }
                     }
                     catch { }
                 }
-                UpdateNativeMiniMapLine();
-                UpdateRouteArrows();
+                if (now >= _nextGpsVisualAt)
+                {
+                    _nextGpsVisualAt = now + 0.10f;
+                    UpdateNativeMiniMapLine();
+                    UpdateRouteArrows();
+                }
 
                 CountdownRemaining = _countdownEnd - now;
                 if (CountdownRemaining <= 0f)
                 {
+                    if ((_activeTrack == null) && !_countdownRoadFound && now < _countdownExtraWaitUntil)
+                    {
+                        CountdownRemaining = 0.1f;
+                        return;
+                    }
                     UnfreezeLocalCar();
                     _raceStartTime = now;
                     ElapsedTime = 0f;
@@ -1052,13 +1179,50 @@ namespace NightRunnersOnline.Game
                 var car = LocalCar.Car;
                 if (!LocalCar.Alive(car) || CheckpointIndex >= _checkpoints.Count) return;
 
-                // Safety net: keep lane offset & compare against track deck height (360m)
-                if (_activeTrack != null && car.transform.position.y < LocalCar.ToLocalPos(_startPos).y - 25f)
+                bool onSky = _activeTrack != null && LocalCar.Alive(_activeTrack.Root);
+
+                // Safety net: keep lane offset & compare against track deck height (immune to floating-point shift!)
+                if (onSky)
                 {
-                    Vector3 right = Vector3.Cross(Vector3.up, _startFwd).normalized;
-                    Vector3 safeLocal = LocalCar.ToLocalPos(CheckpointIndex > 0 ? _checkpoints[CheckpointIndex - 1] : _startPos)
-                                      + right * (SkyLaneHalfWidth * _myLaneSign);
-                    car.transform.position = safeLocal + Vector3.up * 1.0f;
+                    float deckY = _activeTrack.Root.transform.TransformPoint(_activeTrack.StartLocalOffset).y;
+                    if (car.transform.position.y < deckY - 25f)
+                    {
+                        Vector3 right = Vector3.Cross(Vector3.up, _startFwd).normalized;
+                        Vector3 safeBase = (CheckpointIndex > 0 && CheckpointIndex - 1 < _activeTrack.CheckpointsLocal.Count)
+                            ? _activeTrack.Root.transform.TransformPoint(_activeTrack.CheckpointsLocal[CheckpointIndex - 1])
+                            : _activeTrack.Root.transform.TransformPoint(_activeTrack.StartLocalOffset);
+                        car.transform.position = safeBase + right * (SkyLaneHalfWidth * _myLaneSign) + Vector3.up * 1.0f;
+                        car.transform.rotation = Quaternion.LookRotation(_startFwd, Vector3.up);
+                        var rb = car.rigid;
+                        if (rb != null) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+                        Physics.SyncTransforms();
+                    }
+                }
+                else if (car.transform.position.y < LocalCar.ToLocalPos(_startPos).y - 45f)
+                {
+                    // City fall-through safety rescue
+                    ForceLoadCityRoadCollidersNear(car.transform.position);
+                    Vector3 rescueBase = LocalCar.ToLocalPos(CheckpointIndex > 0 ? _checkpoints[CheckpointIndex - 1] : _startPos);
+                    ForceLoadCityRoadCollidersNear(rescueBase);
+                    Vector3 rayOrigin = new Vector3(car.transform.position.x, rescueBase.y + 120f, car.transform.position.z);
+                    float y = rescueBase.y + 1.0f;
+                    Vector3 rxz = rescueBase;
+                    var hits = Physics.RaycastAll(rayOrigin, Vector3.down, 240f, ~0, QueryTriggerInteraction.Ignore);
+                    bool found = false;
+                    float bestD = float.MaxValue;
+                    if (hits != null)
+                    {
+                        for (int i = 0; i < hits.Length; i++)
+                        {
+                            var col = hits[i].collider;
+                            if (col == null || col.isTrigger) continue;
+                            if (col.transform == car.transform || col.transform.IsChildOf(car.transform)) continue;
+                            if (hits[i].distance < bestD) { bestD = hits[i].distance; y = hits[i].point.y + 0.6f; rxz = car.transform.position; found = true; }
+                        }
+                    }
+                    if (!found && TryHitSolidRoad(rescueBase + Vector3.up * 10f, car.transform, out RaycastHit rHit))
+                        y = rHit.point.y + 0.6f;
+                    car.transform.position = new Vector3(rxz.x, y, rxz.z);
                     car.transform.rotation = Quaternion.LookRotation(_startFwd, Vector3.up);
                     var rb = car.rigid;
                     if (rb != null) { rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
@@ -1066,24 +1230,33 @@ namespace NightRunnersOnline.Game
                 }
 
                 Vector3 myPos = car.transform.position;
-                Vector3 nextCp = LocalCar.ToLocalPos(_checkpoints[CheckpointIndex]);
+                Vector3 nextCp = (onSky && CheckpointIndex < _activeTrack.CheckpointsLocal.Count)
+                    ? _activeTrack.Root.transform.TransformPoint(_activeTrack.CheckpointsLocal[CheckpointIndex])
+                    : LocalCar.ToLocalPos(_checkpoints[CheckpointIndex]);
                 // Keep beacon locked to local coordinates even after any floating-point shift
                 if (_beacon != null) _beacon.transform.position = nextCp + Vector3.up * 8.0f;
                 if (_finishBeacon != null && _checkpoints.Count > 0)
-                    _finishBeacon.transform.position = LocalCar.ToLocalPos(_checkpoints[_checkpoints.Count - 1]) + Vector3.up * 13.0f;
+                {
+                    Vector3 finishLocal = (onSky && _activeTrack.CheckpointsLocal.Count > 0)
+                        ? _activeTrack.Root.transform.TransformPoint(_activeTrack.CheckpointsLocal[_activeTrack.CheckpointsLocal.Count - 1])
+                        : LocalCar.ToLocalPos(_checkpoints[_checkpoints.Count - 1]);
+                    _finishBeacon.transform.position = finishLocal + Vector3.up * 13.0f;
+                }
                 Vector3 delta = myPos - nextCp;
                 float flatDist = Mathf.Sqrt(delta.x * delta.x + delta.z * delta.z);
                 DistanceToNext = flatDist;
 
                 bool isFinalCp = CheckpointIndex == _checkpoints.Count - 1;
                 Vector3 segFwd;
-                if (isFinalCp && _activeTrack != null && _activeTrack.FinishForward.sqrMagnitude > 0.01f)
+                if (isFinalCp && onSky && _activeTrack.FinishForward.sqrMagnitude > 0.01f)
                 {
                     segFwd = _activeTrack.FinishForward;
                 }
                 else if (CheckpointIndex > 0)
                 {
-                    Vector3 prevCp = LocalCar.ToLocalPos(_checkpoints[CheckpointIndex - 1]);
+                    Vector3 prevCp = (onSky && CheckpointIndex - 1 < _activeTrack.CheckpointsLocal.Count)
+                        ? _activeTrack.Root.transform.TransformPoint(_activeTrack.CheckpointsLocal[CheckpointIndex - 1])
+                        : LocalCar.ToLocalPos(_checkpoints[CheckpointIndex - 1]);
                     segFwd = nextCp - prevCp;
                 }
                 else
@@ -1120,11 +1293,16 @@ namespace NightRunnersOnline.Game
                         return;
                     }
                     UpdateBeacons();
+                    _nextGpsVisualAt = 0f;
                 }
 
-                // Keep game's native mini-map GPS LineRenderer synced with remaining race route!
-                UpdateNativeMiniMapLine();
-                UpdateRouteArrows();
+                // Keep game's native mini-map GPS LineRenderer synced with remaining race route (10 Hz to avoid FPS drops)!
+                if (now >= _nextGpsVisualAt)
+                {
+                    _nextGpsVisualAt = now + 0.10f;
+                    UpdateNativeMiniMapLine();
+                    UpdateRouteArrows();
+                }
 
                 // Update live race position (1st vs 2nd)
                 if (CheckpointIndex > _oppCheckpoint) Position = 1;
@@ -1176,6 +1354,8 @@ namespace NightRunnersOnline.Game
 
             if (Wager > 0 && _wagerEscrowed)
                 ChangeMoney(WinnerTotalReturn(Wager));
+
+            GameModes.OnTrackTimeCompleted(string.IsNullOrEmpty(_pendingRouteId) ? RouteName : _pendingRouteId, ElapsedTime, Session.MyName);
 
             ShowResult(true, false, "VICTORY!",
                 Wager > 0

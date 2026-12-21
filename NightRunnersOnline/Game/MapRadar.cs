@@ -17,7 +17,11 @@ namespace NightRunnersOnline.Game
         };
 
         private static readonly Dictionary<string, int> Colors = new();
+        private static readonly Dictionary<string, GameObject> _nativeDots = new();
         private static Texture2D _dot;
+        private static Texture2D _circle;
+        private static Texture2D _outlinedCircleTex;
+        private static Shader _dotShader;
         private static Camera _cachedMiniCam;
         private static float _miniCamNextScan;
 
@@ -29,7 +33,187 @@ namespace NightRunnersOnline.Game
             return Palette[idx % Palette.Length];
         }
 
-        public static void Reset() => Colors.Clear();
+        public static void Reset()
+        {
+            Colors.Clear();
+            ClearNativeDots();
+        }
+
+        private static Texture2D EnsureOutlinedCircleTex()
+        {
+            if (_outlinedCircleTex != null && LocalCar.Alive(_outlinedCircleTex)) return _outlinedCircleTex;
+            const int s = 64;
+            var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            UnityEngine.Object.DontDestroyOnLoad(tex);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+            float center = (s - 1) * 0.5f;
+            float maxR = s * 0.5f;
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float r = Mathf.Sqrt((x - center) * (x - center) + (y - center) * (y - center)) / maxR;
+                    if (r > 0.96f)
+                    {
+                        tex.SetPixel(x, y, new Color(0f, 0f, 0f, 0f));
+                    }
+                    else if (r > 0.78f)
+                    {
+                        float a = Mathf.Clamp01((0.96f - r) / 0.08f);
+                        tex.SetPixel(x, y, new Color(0.06f, 0.06f, 0.06f, a));
+                    }
+                    else
+                    {
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, 1f));
+                    }
+                }
+            }
+            tex.Apply();
+            _outlinedCircleTex = tex;
+            return _outlinedCircleTex;
+        }
+
+        private static readonly HashSet<string> _activeDotGuids = new();
+
+        public static void UpdateNativeDots()
+        {
+            if (Session.Players.Count <= 1 && _nativeDots.Count == 0) return;
+
+            if (!Session.InSession || !LocalCar.IsDriving)
+            {
+                foreach (var kv in _nativeDots)
+                    if (LocalCar.Alive(kv.Value) && kv.Value.activeSelf) kv.Value.SetActive(false);
+                return;
+            }
+
+            var ds = LocalCar.DrivingScene;
+            if (!LocalCar.Alive(ds)) return;
+
+            int gpsLayer = 25;
+            float gpsY = 7f;
+            try
+            {
+                if (ds.miniMap_gpsRoad != null)
+                {
+                    gpsLayer = ds.miniMap_gpsRoad.layer;
+                    gpsY = ds.miniMap_gpsRoad.transform.position.y + 8f;
+                }
+                else if (ds.scene_GPSmesh != null)
+                {
+                    gpsLayer = ds.scene_GPSmesh.layer;
+                    gpsY = ds.scene_GPSmesh.transform.position.y + 8f;
+                }
+                else if (ds.miniMap_lineRenderer != null && ds.miniMap_lineRenderer.gameObject != null)
+                {
+                    gpsLayer = ds.miniMap_lineRenderer.gameObject.layer;
+                    var lc = LocalCar.Car;
+                    if (LocalCar.Alive(lc)) gpsY = lc.transform.position.y + 8f;
+                }
+            }
+            catch { }
+
+            double now = Time.realtimeSinceStartup;
+            var ghosts = Bootstrap.Ghosts;
+            _activeDotGuids.Clear();
+
+            foreach (var kvp in Session.Players)
+            {
+                var p = kvp.Value;
+                if (p == null || p.Guid == Session.MyGuid) continue;
+                _activeDotGuids.Add(p.Guid);
+
+                bool hasPos = false;
+                Vector3 worldPos = Vector3.zero;
+
+                if (ghosts != null && ghosts.All != null)
+                {
+                    foreach (var g in ghosts.All)
+                    {
+                        if (g != null && g.Guid == p.Guid && LocalCar.Alive(g.Root))
+                        {
+                            worldPos = g.Root.transform.position;
+                            hasPos = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!hasPos && Session.States.TryGetValue(p.Guid, out var st) && st != null && (now - st.Time) < 8.0)
+                {
+                    worldPos = LocalCar.ToLocalPos(st.Position);
+                    hasPos = true;
+                }
+
+                if (!hasPos)
+                {
+                    if (_nativeDots.TryGetValue(p.Guid, out var hiddenDot) && LocalCar.Alive(hiddenDot) && hiddenDot.activeSelf)
+                        hiddenDot.SetActive(false);
+                    continue;
+                }
+
+                if (!_nativeDots.TryGetValue(p.Guid, out var dot) || !LocalCar.Alive(dot))
+                {
+                    try
+                    {
+                        dot = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                        dot.name = $"NRP_GpsDot_{p.Guid}";
+                        UnityEngine.Object.DontDestroyOnLoad(dot);
+                        var col = dot.GetComponent<Collider>();
+                        if (col != null) UnityEngine.Object.Destroy(col);
+                        dot.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                        dot.transform.localScale = new Vector3(22f, 22f, 1f);
+                        _dotShader ??= Shader.Find("Sprites/Default")
+                                    ?? Shader.Find("Unlit/Transparent")
+                                    ?? Shader.Find("Particles/Alpha Blended");
+                        var mat = new Material(_dotShader)
+                        {
+                            mainTexture = EnsureOutlinedCircleTex(),
+                            color = ColorFor(p.Guid)
+                        };
+                        var mr = dot.GetComponent<Renderer>();
+                        if (mr != null)
+                        {
+                            mr.sharedMaterial = mat;
+                            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                            mr.receiveShadows = false;
+                        }
+                        _nativeDots[p.Guid] = dot;
+                    }
+                    catch { continue; }
+                }
+
+                dot.layer = gpsLayer;
+                dot.transform.position = new Vector3(worldPos.x, gpsY, worldPos.z);
+                if (!dot.activeSelf) dot.SetActive(true);
+            }
+
+            List<string> stale = null;
+            foreach (var kv in _nativeDots)
+            {
+                if (!_activeDotGuids.Contains(kv.Key))
+                    (stale ??= new List<string>()).Add(kv.Key);
+            }
+            if (stale != null)
+            {
+                for (int i = 0; i < stale.Count; i++)
+                {
+                    string guid = stale[i];
+                    if (_nativeDots.TryGetValue(guid, out var go) && LocalCar.Alive(go))
+                        try { UnityEngine.Object.Destroy(go); } catch { }
+                    _nativeDots.Remove(guid);
+                }
+            }
+        }
+
+        public static void ClearNativeDots()
+        {
+            foreach (var kv in _nativeDots)
+            {
+                try { if (LocalCar.Alive(kv.Value)) UnityEngine.Object.Destroy(kv.Value); } catch { }
+            }
+            _nativeDots.Clear();
+        }
 
         private static Texture2D Dot
         {
@@ -43,22 +227,57 @@ namespace NightRunnersOnline.Game
             }
         }
 
+        private static Texture2D Circle
+        {
+            get
+            {
+                if (_circle != null && LocalCar.Alive(_circle)) return _circle;
+                const int s = 32;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+                tex.wrapMode = TextureWrapMode.Clamp;
+                tex.filterMode = FilterMode.Bilinear;
+                float center = (s - 1) * 0.5f;
+                float radius = s * 0.44f;
+                for (int y = 0; y < s; y++)
+                {
+                    for (int x = 0; x < s; x++)
+                    {
+                        float d = Mathf.Sqrt((x - center) * (x - center) + (y - center) * (y - center));
+                        float a = Mathf.Clamp01((radius + 0.75f - d) / 1.5f);
+                        tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                }
+                tex.Apply();
+                _circle = tex;
+                return _circle;
+            }
+        }
+
+        private static void DrawCircleDot(Vector2 pos, Color color, float size)
+        {
+            float outSz = size + 2f;
+            GUI.color = new Color(0f, 0f, 0f, 0.85f);
+            GUI.DrawTexture(new Rect(pos.x - outSz * 0.5f, pos.y - outSz * 0.5f, outSz, outSz), Circle);
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(pos.x - size * 0.5f, pos.y - size * 0.5f, size, size), Circle);
+            GUI.color = Color.white;
+        }
+
         public static void Draw(Vector3 myPos, Quaternion myRot, bool big, pauseMenu pause = null, drivingScene driving = null)
         {
             if (!Session.InSession) return;
+            // Mini-map player dots & race route now render natively on SAT GPS v2.0.1 Layer 25 (zero misalignment!).
+            if (!big) return;
 
             var style = new GUIStyle(GUI.skin.label)
             {
-                fontSize = big ? 13 : 10,
+                fontSize = 13,
                 alignment = TextAnchor.MiddleCenter
             };
             var old = GUI.matrix;
             GUI.matrix = Matrix4x4.identity;
 
-            if (big)
-                DrawBigMap(myPos, pause, driving, style);
-            else
-                DrawMiniMap(myPos, myRot, driving, style);
+            DrawBigMap(myPos, pause, driving, style);
 
             GUI.matrix = old;
             GUI.color = Color.white;
@@ -130,15 +349,13 @@ namespace NightRunnersOnline.Game
                 prev = pt;
             }
 
-            // Draw opponent car dot
+            // Draw opponent car dot (clean circle, smaller than player marker)
             foreach (var p in new List<PlayerInfo>(Session.Players.Values))
             {
                 if (p == null || p.Guid == Session.MyGuid) continue;
                 if (!Session.States.TryGetValue(p.Guid, out var st) || st == null) continue;
                 Vector2 pt = ToRadar(LocalCar.ToLocalPos(st.Position));
-                GUI.color = ColorFor(p.Guid);
-                GUI.DrawTexture(new Rect(pt.x - 4.5f, pt.y - 4.5f, 9f, 9f), Dot);
-                GUI.color = Color.white;
+                DrawCircleDot(pt, ColorFor(p.Guid), 7f);
             }
 
             // Draw YOU at center (white arrow)
@@ -307,8 +524,8 @@ namespace NightRunnersOnline.Game
 
                 if (hasBounds && !screenBounds.Contains(pos)) continue;
 
-                var color = ColorFor(p.Guid);
-                DrawDotAndLabel(pos, color, p.Name, false, style);
+                // Mini-map: clean colored circular dot ONLY (no name label, smaller than local player arrow)
+                DrawCircleDot(pos, ColorFor(p.Guid), 6f);
             }
 
             // Draw remaining dense race route + glowing FINISH marker on mini-map (clamped to rim so direction is ALWAYS visible!)
@@ -451,12 +668,8 @@ namespace NightRunnersOnline.Game
 
         private static void DrawDotAndLabel(Vector2 pos, Color color, string name, bool big, GUIStyle style)
         {
-            float size = big ? 10f : 8f;
-            GUI.color = Color.black;
-            GUI.DrawTexture(new Rect(pos.x - size * 0.5f - 1f, pos.y - size * 0.5f - 1f, size + 2f, size + 2f), Dot);
-            GUI.color = color;
-            GUI.DrawTexture(new Rect(pos.x - size * 0.5f, pos.y - size * 0.5f, size, size), Dot);
-            GUI.color = Color.white;
+            float size = big ? 10f : 6f;
+            DrawCircleDot(pos, color, size);
 
             if (!string.IsNullOrEmpty(name))
             {

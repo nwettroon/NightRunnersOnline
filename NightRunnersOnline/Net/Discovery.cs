@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -67,6 +68,7 @@ namespace NightRunnersOnline.Net
                 while (!token.IsCancellationRequested)
                 {
                     byte[] query = Encoding.UTF8.GetBytes("NRPO?");
+                    var sw = Stopwatch.StartNew();
                     try { await sender.SendAsync(query, query.Length, new IPEndPoint(IPAddress.Broadcast, Const.LanQueryPort)); }
                     catch { }
 
@@ -75,6 +77,7 @@ namespace NightRunnersOnline.Net
                     {
                         var recv = _udp.ReceiveAsync(token).AsTask();
                         if (await Task.WhenAny(recv, Task.Delay(250, token)) != recv) continue;
+                        int pingMs = (int)Math.Clamp(sw.ElapsedMilliseconds, 1, 999);
                         string text = Encoding.UTF8.GetString(recv.Result.Buffer);
                         if (!text.StartsWith("NRPH|")) continue;
                         var parts = text.Split('|');
@@ -85,9 +88,12 @@ namespace NightRunnersOnline.Net
                             Players = int.TryParse(parts[2], out int pl) ? pl : 0,
                             Address = parts[3],
                             HasPassword = parts[4] == "1",
-                            Code = parts[5]
+                            Code = parts[5],
+                            Ping = pingMs
                         };
-                        if (!Lan.Exists(x => x.Code == entry.Code)) Lan.Add(entry);
+                        var existing = Lan.Find(x => x.Code == entry.Code);
+                        if (existing == null) Lan.Add(entry);
+                        else { existing.Ping = pingMs; existing.Players = entry.Players; existing.Name = entry.Name; }
                     }
                 }
             }

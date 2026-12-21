@@ -14,13 +14,19 @@ namespace NightRunnersOnline.UI
         public ModUI(IntPtr ptr) : base(ptr) { }
 
         public static bool Visible;
-        private static Rect _window = new Rect(64, 64, 660, 560);
+        private static Rect _window = new Rect(64, 64, 680, 588);
         private static string _codeField = "";
         private static string _hostPassword = "";
         private static string _joinPassword = "";
         private static bool _wantPublic;
         private static int _tab;
+        private static int _sessionTab;
+        private static string _customRouteName = "My Tokyo Route";
+        private static int _groupWager = 100000;
+        private static readonly System.Collections.Generic.List<string> _activeSpeakers = new();
         private static int _deviceIndex;
+        private static float _browseAutoRefreshTimer;
+        private static float _nameSaveAt = -1f;
         private static Vector2 _scroll;
         private static Vector2 _drag;
         private static bool _dragging;
@@ -58,6 +64,9 @@ namespace NightRunnersOnline.UI
             Session.Log?.LogInfo($"Gift received: +¥{amount:N0} from {fromName}");
             PushToast("GIFT RECEIVED", $"+¥{amount:N0}", $"from {fromName}", ColGreen, 6.5f);
         }
+
+        public static void PushCustomToast(string title, string main, string subtitle, Color accent, float seconds = 5.5f)
+            => PushToast(title, main, subtitle, accent, seconds);
 
         private static void PushToast(string title, string amount, string subtitle, Color accent, float seconds = 6f)
         {
@@ -112,13 +121,19 @@ namespace NightRunnersOnline.UI
         }
 
         private static GUIStyle _titleStyle, _labelStyle, _mutedStyle, _centerStyle, _fieldStyle;
+        private static GUIStyle _badgeStyle, _ghostTagStyle, _noticeStyle;
+        private static GUIStyle _raceTitleStyle, _raceSubStyle, _raceCpStyle, _countdownStyle;
+        private static int _lastBadgePlayers = -1;
+        private static int _lastBadgeMoney = -1;
+        private static string _cachedBadgeText = "";
         private static void EnsureStyles()
         {
             if (_titleStyle != null && LocalCar.Alive(_titleStyle) &&
                 _labelStyle != null && LocalCar.Alive(_labelStyle) &&
                 _mutedStyle != null && LocalCar.Alive(_mutedStyle) &&
                 _centerStyle != null && LocalCar.Alive(_centerStyle) &&
-                _fieldStyle != null && LocalCar.Alive(_fieldStyle))
+                _fieldStyle != null && LocalCar.Alive(_fieldStyle) &&
+                _badgeStyle != null && LocalCar.Alive(_badgeStyle))
                 return;
             if (GUI.skin == null) return;
             _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
@@ -136,6 +151,19 @@ namespace NightRunnersOnline.UI
             _fieldStyle = new GUIStyle(GUI.skin.textField) { fontSize = 13, alignment = TextAnchor.MiddleLeft };
             _fieldStyle.normal.textColor = ColText;
             _fieldStyle.focused.textColor = Color.white;
+
+            _badgeStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _badgeStyle.normal.textColor = ColCyan;
+
+            _ghostTagStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+
+            _noticeStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _noticeStyle.normal.textColor = ColText;
+
+            _raceTitleStyle = new GUIStyle(GUI.skin.label) { fontSize = 16, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _raceSubStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Normal, alignment = TextAnchor.MiddleCenter };
+            _raceCpStyle = new GUIStyle(GUI.skin.label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _countdownStyle = new GUIStyle(GUI.skin.label) { fontSize = 58, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         }
 
         public static void Register() => ClassInjector.RegisterTypeInIl2Cpp<ModUI>();
@@ -181,7 +209,23 @@ namespace NightRunnersOnline.UI
                 catch { }
             }
 
+            if (_nameSaveAt > 0f && Time.realtimeSinceStartup >= _nameSaveAt)
+            {
+                _nameSaveAt = -1f;
+                ModConfig.Save();
+            }
+
             if (!Visible) return;
+
+            if (!Session.InSession && _tab == 2)
+            {
+                _browseAutoRefreshTimer += Time.unscaledDeltaTime;
+                if (_browseAutoRefreshTimer >= 10f)
+                {
+                    _browseAutoRefreshTimer = 0f;
+                    Transport.RequestList();
+                }
+            }
 
             try
             {
@@ -227,12 +271,22 @@ namespace NightRunnersOnline.UI
         {
             try
             {
+                if (!Visible && RaceManager.Phase != RacePhase.IncomingInvite && !GameModes.GroupInviteActive &&
+                    Event.current != null && Event.current.type != EventType.Repaint)
+                    return;
                 if (GUI.skin == null) return;
                 EnsureStyles();
                 GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * UiScale);
+                if (PhotoMode.Active)
+                {
+                    DrawPhotoHint();
+                    return;
+                }
                 if (Visible) DrawMenu();
                 else DrawOverlay();
                 DrawRaceHud();
+                DrawGameModesHud();
+                DrawVoiceSpeakersHud();
                 DrawRightToasts();
                 DrawRadar();
                 DrawNotice();
@@ -246,12 +300,21 @@ namespace NightRunnersOnline.UI
             {
                 var car = LocalCar.Car;
                 if (!LocalCar.Alive(car)) return;
-                _menuFindTimer += Time.unscaledDeltaTime;
-                if (_menuFindTimer > 0.6f)
+                _driving = LocalCar.DrivingScene;
+                if (!LocalCar.Alive(_pause))
                 {
-                    _menuFindTimer = 0f;
-                    try { _pause = UnityEngine.Object.FindObjectOfType<pauseMenu>(); } catch { _pause = null; }
-                    try { _driving = UnityEngine.Object.FindObjectOfType<drivingScene>(); } catch { _driving = null; }
+                    _menuFindTimer += Time.unscaledDeltaTime;
+                    if (_menuFindTimer > 2.5f)
+                    {
+                        _menuFindTimer = 0f;
+                        try
+                        {
+                            var god = GodConstant.Instance;
+                            if (god != null && LocalCar.Alive(god.spawnedUI)) _pause = god.spawnedUI;
+                            else _pause = UnityEngine.Object.FindObjectOfType<pauseMenu>();
+                        }
+                        catch { _pause = null; }
+                    }
                 }
                 bool big = false;
                 try
@@ -352,7 +415,12 @@ namespace NightRunnersOnline.UI
             // Player name bar
             DrawCard(new Rect(left, y, width, 36), ColCard, ColBorder);
             GUI.Label(new Rect(left + 12, y + 6, 80, 24), "DRIVER:", _mutedStyle);
-            Session.MyName = DarkTextField(new Rect(left + 72, y + 6, 230, 24), Session.MyName, 18);
+            string newName = DarkTextField(new Rect(left + 72, y + 6, 230, 24), Session.MyName, 18);
+            if (newName != Session.MyName)
+            {
+                Session.MyName = newName;
+                _nameSaveAt = Time.realtimeSinceStartup + 1.5f;
+            }
             var micStatus = VoiceChat.MicReady ? "MIC READY" : "MIC OFF";
             var micCol = VoiceChat.MicReady ? ColGreen : ColMuted;
             var msStyle = new GUIStyle(_labelStyle) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
@@ -362,20 +430,60 @@ namespace NightRunnersOnline.UI
 
             if (!Session.InSession)
             {
-                // Sleek tab bar
-                float tw = (width - 12) / 3f;
-                if (NeonButton(new Rect(left, y, tw, 30), "HOST SESSION", ColCard, ColCyan, _tab == 0)) _tab = 0;
-                if (NeonButton(new Rect(left + tw + 6, y, tw, 30), "JOIN BY CODE", ColCard, ColCyan, _tab == 1)) _tab = 1;
-                if (NeonButton(new Rect(left + (tw + 6) * 2, y, tw, 30), "BROWSE SERVERS", ColCard, ColCyan, _tab == 2)) _tab = 2;
+                // Sleek 5-tab bar (Weather & Extras completely separated from hosting!)
+                float tw = (width - 24) / 5f;
+                if (NeonButton(new Rect(left, y, tw, 30), "HOST", ColCard, ColCyan, _tab == 0, 11))
+                {
+                    _tab = 0; Discovery.StopBrowsing();
+                }
+                if (NeonButton(new Rect(left + tw + 6, y, tw, 30), "JOIN CODE", ColCard, ColCyan, _tab == 1, 10))
+                {
+                    _tab = 1; Discovery.StopBrowsing();
+                }
+                if (NeonButton(new Rect(left + (tw + 6) * 2, y, tw, 30), "BROWSE", ColCard, ColCyan, _tab == 2, 11))
+                {
+                    _tab = 2; _browseAutoRefreshTimer = 0f; Discovery.StartBrowsing(); Transport.RequestList();
+                }
+                if (NeonButton(new Rect(left + (tw + 6) * 3, y, tw, 30), "WEATHER", ColCard, ColAmber, _tab == 3, 11))
+                {
+                    _tab = 3; Discovery.StopBrowsing();
+                }
+                if (NeonButton(new Rect(left + (tw + 6) * 4, y, tw, 30), "EXTRAS", ColCard, ColGreen, _tab == 4, 11))
+                {
+                    _tab = 4; Discovery.StopBrowsing();
+                }
                 y += 40;
 
                 if (_tab == 0) y = DrawHost(left, y, width);
                 else if (_tab == 1) y = DrawJoin(left, y, width);
-                else DrawBrowse(left, y, width);
+                else if (_tab == 2) DrawBrowse(left, y, width);
+                else if (_tab == 3) DrawWeatherTab(left, y, width, inSession: false);
+                else DrawModesTab(left, y, width, inSession: false);
             }
             else
             {
-                DrawSession(left, y, width);
+                if (!_racePanelOpen && !_giftPanelOpen)
+                {
+                    float tw = (width - 18) / 4f;
+                    if (NeonButton(new Rect(left, y, tw, 30), "SESSION", ColCard, ColCyan, _sessionTab == 0, 11))
+                        _sessionTab = 0;
+                    if (NeonButton(new Rect(left + tw + 6, y, tw, 30), "MODES", ColCard, ColGreen, _sessionTab == 1, 11))
+                        _sessionTab = 1;
+                    if (NeonButton(new Rect(left + (tw + 6) * 2, y, tw, 30), "SOCIAL & CAR", ColCard, ColCyan, _sessionTab == 2, 10))
+                        _sessionTab = 2;
+                    if (NeonButton(new Rect(left + (tw + 6) * 3, y, tw, 30), "WEATHER", ColCard, ColAmber, _sessionTab == 3, 11))
+                        _sessionTab = 3;
+                    y += 38;
+                }
+
+                if (_racePanelOpen || _giftPanelOpen || _sessionTab == 0)
+                    DrawSession(left, y, width);
+                else if (_sessionTab == 1)
+                    DrawModesTab(left, y, width, inSession: true);
+                else if (_sessionTab == 2)
+                    DrawSocialTab(left, y, width);
+                else
+                    DrawWeatherTab(left, y, width, inSession: true);
             }
 
             // Footer status bar
@@ -462,7 +570,10 @@ namespace NightRunnersOnline.UI
         private void DrawBrowse(float left, float y, float width)
         {
             if (NeonButton(new Rect(left, y, 180, 30), "REFRESH LIST", ColCyanDark, ColCyan, fontSize: 12))
+            {
+                _browseAutoRefreshTimer = 0f;
                 Transport.RequestList();
+            }
             if (NeonButton(new Rect(left + 190, y, 110, 30), "BACK", ColCardAlt, ColMuted, fontSize: 12))
             {
                 _tab = 0; Discovery.StopBrowsing();
@@ -479,7 +590,7 @@ namespace NightRunnersOnline.UI
             _scroll = GUI.BeginScrollView(view, _scroll, content);
 
             float cy = 4;
-            cy = DrawServerGroup("PUBLIC (STEAM)", steamSnap, cy, content.width, "Click Refresh List to scan Steam lobbies.");
+            cy = DrawServerGroup("PUBLIC (STEAM)", steamSnap, cy, content.width, "Scanning Steam lobbies... (auto-refreshes every 10s)");
             cy += 10;
             cy = DrawServerGroup("LOCAL NETWORK (LAN)", lanSnap, cy, content.width, "No LAN servers found.");
             cy += 10;
@@ -502,8 +613,21 @@ namespace NightRunnersOnline.UI
             foreach (var s in list)
             {
                 DrawCard(new Rect(0, cy, width - 4, 30), ColCardAlt, ColBorder);
-                GUI.Label(new Rect(10, cy + 4, width - 100, 22),
+                GUI.Label(new Rect(10, cy + 4, width - 165, 22),
                     $"{s.Name}   •   {s.Players}/{Const.MaxPlayers}{(s.HasPassword ? "   [LOCKED]" : "")}", _labelStyle);
+
+                var pingS = new GUIStyle(_mutedStyle) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+                if (s.Ping > 0)
+                {
+                    pingS.normal.textColor = s.Ping < 80 ? ColGreen : (s.Ping < 160 ? ColAmber : ColRed);
+                    GUI.Label(new Rect(width - 148, cy + 4, 62, 22), $"{s.Ping}ms", pingS);
+                }
+                else
+                {
+                    pingS.normal.textColor = ColMuted;
+                    GUI.Label(new Rect(width - 148, cy + 4, 62, 22), "-- ms", pingS);
+                }
+
                 if (NeonButton(new Rect(width - 78, cy + 3, 70, 24), "JOIN", ColGreenDark, ColGreen, fontSize: 11))
                     Transport.Join(s.Code, "");
                 cy += 34;
@@ -533,7 +657,12 @@ namespace NightRunnersOnline.UI
             GUI.Label(new Rect(left + 12, y + 23, 360, 16),
                 $"{roleText}   •   PLAYERS {Session.Players.Count}/{Const.MaxPlayers}", roleS);
 
-            if (NeonButton(new Rect(left + width - 122, y + 9, 110, 28), "COPY CODE", ColCyanDark, ColCyan, fontSize: 11))
+            if (Transport.CanOpenSteamInvite)
+            {
+                if (NeonButton(new Rect(left + width - 246, y + 9, 120, 28), "STEAM INVITE", ColGreenDark, ColGreen, fontSize: 10))
+                    Transport.OpenSteamInviteOverlay();
+            }
+            if (NeonButton(new Rect(left + width - 120, y + 9, 108, 28), "COPY CODE", ColCyanDark, ColCyan, fontSize: 11))
             {
                 GUIUtility.systemCopyBuffer = Session.SessionCode;
                 Session.Say("Session code copied!", 2.5f);
@@ -541,10 +670,10 @@ namespace NightRunnersOnline.UI
             y += 56;
 
             // Player list card
-            DrawCard(new Rect(left, y, width, 210), ColCard, ColBorder);
-            var view = new Rect(left + 8, y + 8, width - 16, 194);
+            DrawCard(new Rect(left, y, width, 176), ColCard, ColBorder);
+            var view = new Rect(left + 8, y + 8, width - 16, 160);
             var playersSnap = new System.Collections.Generic.List<PlayerInfo>(Session.Players.Values);
-            var content = new Rect(0, 0, view.width - 18, Mathf.Max(194, playersSnap.Count * 36 + 8));
+            var content = new Rect(0, 0, view.width - 18, Mathf.Max(160, playersSnap.Count * 36 + 8));
             _scroll = GUI.BeginScrollView(view, _scroll, content);
             float cy = 2;
             foreach (var p in playersSnap)
@@ -569,8 +698,11 @@ namespace NightRunnersOnline.UI
                 }
                 else
                 {
-                    float bx = 252;
-                    if (NeonButton(new Rect(bx, cy + 4, 58, 24), "RACE", ColAmberDark, ColAmber, fontSize: 10))
+                    float bx = 248;
+                    if (NeonButton(new Rect(bx, cy + 4, 34, 24), "TP", ColCyanDark, ColCyan, fontSize: 9))
+                        CarExtrasSync.TeleportToPlayer(p.Guid);
+                    bx += 38;
+                    if (NeonButton(new Rect(bx, cy + 4, 52, 24), "RACE", ColAmberDark, ColAmber, fontSize: 9))
                     {
                         _raceTargetGuid = p.Guid;
                         _raceTargetName = p.Name;
@@ -578,78 +710,361 @@ namespace NightRunnersOnline.UI
                         RaceManager.RefreshRoutes();
                         _racePanelOpen = true;
                     }
-                    bx += 63;
-                    if (NeonButton(new Rect(bx, cy + 4, 56, 24), "GIFT", ColGreenDark, ColGreen, fontSize: 10))
+                    bx += 56;
+                    if (NeonButton(new Rect(bx, cy + 4, 48, 24), "GIFT", ColGreenDark, ColGreen, fontSize: 9))
                     {
                         _giftTargetGuid = p.Guid;
                         _giftTargetName = p.Name;
                         _giftPanelOpen = true;
                     }
-                    bx += 61;
-                    if (NeonButton(new Rect(bx, cy + 4, 58, 24), p.MutedByMe ? "UNMUTE" : "MUTE", ColCard, p.MutedByMe ? ColRed : ColMuted, fontSize: 9))
+                    bx += 52;
+                    if (NeonButton(new Rect(bx, cy + 4, 54, 24), p.MutedByMe ? "UNMUTE" : "MUTE", ColCard, p.MutedByMe ? ColRed : ColMuted, fontSize: 9))
                         p.MutedByMe = !p.MutedByMe;
-                    bx += 63;
+                    bx += 58;
                     if (Session.IsLocalLeader)
                     {
-                        if (NeonButton(new Rect(bx, cy + 4, 52, 24), "LEAD", ColCyanDark, ColCyan, fontSize: 9))
+                        if (NeonButton(new Rect(bx, cy + 4, 48, 24), "LEAD", ColCyanDark, ColCyan, fontSize: 9))
                             Transport.TransferLeader(p.Guid);
-                        bx += 57;
-                        if (NeonButton(new Rect(bx, cy + 4, 50, 24), "KICK", ColRedDark, ColRed, fontSize: 9))
+                        bx += 52;
+                        if (NeonButton(new Rect(bx, cy + 4, 46, 24), "KICK", ColRedDark, ColRed, fontSize: 9))
                             Transport.Kick(p.Guid);
                     }
                 }
                 cy += 36;
             }
             GUI.EndScrollView();
-            y += 220;
+            y += 184;
 
-            // Session controls row (cleanly sized to fit within 628px)
+            // Pure hosting/session controls row
             float btnX = left;
-            if (NeonButton(new Rect(btnX, y, 114, 28), "LEAVE", ColRedDark, ColRed, fontSize: 11))
+            if (NeonButton(new Rect(btnX, y, 78, 28), "LEAVE", ColRedDark, ColRed, fontSize: 10))
                 Transport.Leave();
-            btnX += 120;
+            btnX += 84;
             if (Session.State == SessionState.Hosting)
             {
-                if (NeonButton(new Rect(btnX, y, 128, 28),
+                if (NeonButton(new Rect(btnX, y, 114, 28),
                     Session.IsPublic ? "PUBLIC: ON" : "PUBLIC: OFF",
-                    ColCardAlt, Session.IsPublic ? ColGreen : ColMuted, Session.IsPublic, 10))
+                    ColCardAlt, Session.IsPublic ? ColGreen : ColMuted, Session.IsPublic, 9))
                     Transport.SetPublic(!Session.IsPublic);
-                btnX += 134;
+                btnX += 120;
             }
-            var wMode = WeatherManager.CurrentMode;
-            bool wActive = wMode != WeatherMode.NightDefault;
-            Color wAccent = wMode == WeatherMode.RainyMorning ? ColCyan : (wMode == WeatherMode.RainyNight ? ColAmber : ColMuted);
-            string wLabel = $"WEATHER: {WeatherManager.DisplayName(wMode)}";
             if (Session.IsLocalLeader)
             {
-                if (NeonButton(new Rect(btnX, y, 224, 28), wLabel, ColCardAlt, wAccent, wActive, 10))
+                bool traf = TrafficSync.TrafficEnabled;
+                if (NeonButton(new Rect(btnX, y, 110, 28), traf ? "TRAFFIC: ON" : "TRAFFIC: OFF",
+                    ColCardAlt, traf ? ColCyan : ColAmber, traf, 9))
                 {
-                    var next = WeatherManager.NextMode(wMode);
-                    WeatherManager.SetLocal(next, notify: true);
-                    Transport.SendWeather((byte)next);
+                    TrafficSync.SetTrafficEnabled(!traf, notify: true);
+                    CarExtrasSync.BroadcastRoomSettings();
                 }
-                btnX += 230;
+                btnX += 116;
+            }
+            bool meet = CarExtrasSync.CarMeetNoCollision;
+            if (NeonButton(new Rect(btnX, y, 128, 28), meet ? "CAR MEET: GHOST" : "CAR MEET: SOLID",
+                ColCardAlt, meet ? ColGreen : ColMuted, meet, 9))
+            {
+                CarExtrasSync.SetCarMeetNoCollision(!meet, broadcast: Session.IsLocalLeader);
+            }
+            btnX += 134;
+            if (RaceManager.IsBusy)
+            {
+                float remW = Mathf.Max(82f, left + width - btnX);
+                if (NeonButton(new Rect(btnX, y, remW, 28),
+                    RaceManager.Phase == RacePhase.Racing ? "FORFEIT" : "CANCEL",
+                    ColAmberDark, ColAmber, fontSize: 9))
+                    RaceManager.CancelOrForfeit();
+            }
+            y += 36;
+
+            DrawVoice(left, y, width);
+        }
+
+        private void DrawModesTab(float left, float y, float width, bool inSession)
+        {
+            DrawCard(new Rect(left, y, width, 404), ColCard, ColGreen * 0.65f);
+            float x = left + 16;
+            float w = width - 32;
+            float cy = y + 12;
+
+            var hdrS = new GUIStyle(_titleStyle) { fontSize = 15 };
+            hdrS.normal.textColor = ColGreen;
+            GUI.Label(new Rect(x, cy, 340, 24), inSession ? "GAME MODES, ROUTES & RECORDS" : "SOLO EXTRAS, ROUTES & RECORDS", hdrS);
+            if (NeonButton(new Rect(x + w - 124, cy, 124, 24), PhotoMode.Active ? "EXIT PHOTO [F9]" : "PHOTO CAM [F9]", ColCyanDark, ColCyan, PhotoMode.Active, 10))
+                PhotoMode.Toggle();
+            cy += 34;
+
+            // Row 1: Drag / Roll / Drift / Tag / Stop
+            float bw5 = (w - 24) / 4f;
+            if (NeonButton(new Rect(x, cy, bw5, 32), "DRAG 400M", ColCardAlt, ColAmber, GameModes.Current == ActiveGameMode.DragRoll, 10))
+                GameModes.StartDragRoll(0f);
+            if (NeonButton(new Rect(x + bw5 + 8, cy, bw5, 32), "ROLL 80 KM/H", ColCardAlt, ColCyan, false, 10))
+                GameModes.StartDragRoll(80f);
+            if (NeonButton(new Rect(x + (bw5 + 8) * 2, cy, bw5, 32), "DRIFT BATTLE (60s)", ColCardAlt, ColGreen, GameModes.Current == ActiveGameMode.DriftBattle, 9))
+                GameModes.StartDriftBattle(60f, inSession ? _groupWager : 0);
+            if (NeonButton(new Rect(x + (bw5 + 8) * 3, cy, bw5, 32), "COPS & ROBBERS", ColCardAlt, ColRed, GameModes.Current == ActiveGameMode.TagPursuit, 9))
+                GameModes.StartTagMode(120f);
+            cy += 40;
+
+            if (inSession)
+            {
+                float gw = (w - 16) / 3f;
+                if (NeonButton(new Rect(x, cy, gw, 28), $"GROUP RACE INVITE (¥{_groupWager:N0})", ColAmberDark, ColAmber, fontSize: 9))
+                {
+                    RaceManager.RefreshRoutes();
+                    string rid = RaceManager.Routes.Count > 0 ? RaceManager.Routes[0].Id : CustomTrackBuilder.DragId;
+                    GameModes.HostGroupRace(rid, _groupWager);
+                }
+                if (NeonButton(new Rect(x + gw + 8, cy, gw, 28), "LAUNCH GROUP RACE", ColGreenDark, ColGreen, fontSize: 9))
+                    GameModes.LaunchGroupRaceNow();
+                if (NeonButton(new Rect(x + (gw + 8) * 2, cy, gw, 28), "STOP ACTIVE MODE", ColRedDark, ColRed, fontSize: 9))
+                    GameModes.StopActiveMode();
+                cy += 36;
+            }
+            else if (GameModes.Current != ActiveGameMode.None)
+            {
+                if (NeonButton(new Rect(x, cy, 180, 28), "STOP ACTIVE MODE", ColRedDark, ColRed, fontSize: 10))
+                    GameModes.StopActiveMode();
+                cy += 36;
+            }
+
+            // Custom Route Creator
+            Fill(new Rect(x, cy, w, 1f), ColBorder);
+            cy += 10;
+            GUI.Label(new Rect(x, cy, 260, 20), "CUSTOM ROUTE CREATOR:", _mutedStyle);
+            cy += 22;
+            _customRouteName = DarkTextField(new Rect(x, cy, 210, 26), _customRouteName, 24);
+            if (!GameModes.IsRecordingRoute)
+            {
+                if (NeonButton(new Rect(x + 218, cy, 140, 26), "START RECORD", ColCyanDark, ColCyan, fontSize: 10))
+                    GameModes.StartRecordingRoute();
             }
             else
             {
-                var wRect = new Rect(btnX, y, 210, 28);
-                DrawCard(wRect, ColCardAlt, wActive ? wAccent * 0.7f : ColBorder);
-                var ws = new GUIStyle(_centerStyle) { fontSize = 10, fontStyle = FontStyle.Bold };
-                ws.normal.textColor = wActive ? wAccent : ColMuted;
-                GUI.Label(wRect, wLabel, ws);
-                btnX += 216;
+                if (NeonButton(new Rect(x + 218, cy, 110, 26), $"DROP CP ({GameModes.RecordedRoutePoints.Count}) [K]", ColAmberDark, ColAmber, fontSize: 9))
+                    GameModes.DropCheckpoint();
+                if (NeonButton(new Rect(x + 334, cy, 96, 26), "SAVE ROUTE", ColGreenDark, ColGreen, fontSize: 9))
+                    GameModes.FinishAndSaveRoute(_customRouteName);
+                if (NeonButton(new Rect(x + 436, cy, 72, 26), "CANCEL", ColRedDark, ColRed, fontSize: 9))
+                    GameModes.CancelRecordingRoute();
             }
-            if (RaceManager.IsBusy)
-            {
-                float remW = Mathf.Max(100f, left + width - btnX);
-                if (NeonButton(new Rect(btnX, y, remW, 28),
-                    RaceManager.Phase == RacePhase.Racing ? "FORFEIT" : "CANCEL RACE",
-                    ColAmberDark, ColAmber, fontSize: 10))
-                    RaceManager.CancelOrForfeit();
-            }
-            y += 38;
+            cy += 38;
 
-            DrawVoice(left, y, width);
+            // Offline Traffic Toggle
+            if (!inSession)
+            {
+                bool traf = TrafficSync.TrafficEnabled;
+                if (NeonButton(new Rect(x, cy, 190, 26), traf ? "TRAFFIC: ON" : "TRAFFIC: OFF", ColCardAlt, traf ? ColCyan : ColAmber, traf, 10))
+                    TrafficSync.SetTrafficEnabled(!traf, notify: true);
+                cy += 34;
+            }
+
+            // Best Times Leaderboard
+            Fill(new Rect(x, cy, w, 1f), ColBorder);
+            cy += 10;
+            GUI.Label(new Rect(x, cy, 300, 20), "BEST TIMES LEADERBOARD (SAVED):", _mutedStyle);
+            cy += 22;
+            var records = ModConfig.GetAllBestTimes();
+            float remH = Mathf.Max(80f, (y + 404f) - cy - 12f);
+            var view = new Rect(x, cy, w, remH);
+            var content = new Rect(0, 0, w - 18, Mathf.Max(remH, records.Count * 24 + 6));
+            _scroll = GUI.BeginScrollView(view, _scroll, content);
+            if (records.Count == 0)
+            {
+                GUI.Label(new Rect(6, 4, w - 24, 22), "No times recorded yet — win a race or run Drag/Roll 400m!", _mutedStyle);
+            }
+            else
+            {
+                for (int i = 0; i < records.Count; i++)
+                {
+                    var rec = records[i];
+                    GUI.Label(new Rect(4, i * 24, w - 26, 22),
+                        $"{rec.RouteId}   •   {RaceManager.FormatTime(rec.Seconds)}   —   {rec.Driver}", _labelStyle);
+                }
+            }
+            GUI.EndScrollView();
+        }
+
+        private void DrawSocialTab(float left, float y, float width)
+        {
+            DrawCard(new Rect(left, y, width, 404), ColCard, ColCyan * 0.65f);
+            float x = left + 16;
+            float w = width - 32;
+            float cy = y + 12;
+
+            var hdrS = new GUIStyle(_titleStyle) { fontSize = 15 };
+            hdrS.normal.textColor = ColCyan;
+            GUI.Label(new Rect(x, cy, 300, 24), "QUICK CHAT & CAR CONTROLS", hdrS);
+            if (NeonButton(new Rect(x + w - 134, cy, 134, 24), PhotoMode.Active ? "EXIT PHOTO [F9]" : "PHOTO CAM [F9]", ColCyanDark, ColCyan, PhotoMode.Active, 10))
+                PhotoMode.Toggle();
+            cy += 34;
+
+            GUI.Label(new Rect(x, cy, w, 18), "QUICK CHAT (CLICK TO BROADCAST):", _mutedStyle);
+            cy += 22;
+            float qbw = (w - 18) / 4f;
+            for (int i = 0; i < GameModes.QuickChatMessages.Length; i++)
+            {
+                int row = i / 4;
+                int col = i % 4;
+                if (NeonButton(new Rect(x + col * (qbw + 6), cy + row * 34, qbw, 28), GameModes.QuickChatMessages[i], ColCardAlt, ColCyan, fontSize: 10))
+                    GameModes.SendQuickChat((byte)i);
+            }
+            cy += 80;
+
+            Fill(new Rect(x, cy, w, 1f), ColBorder);
+            cy += 12;
+            GUI.Label(new Rect(x, cy, w, 18), "CAR MEET BODY PANELS (SYNCED LIVE):", _mutedStyle);
+            cy += 22;
+            float hbw = (w - 16) / 3f;
+            if (NeonButton(new Rect(x, cy, hbw, 34), CarExtrasSync.HoodOpen ? "HOOD: OPEN" : "HOOD: CLOSED", ColCardAlt, ColAmber, CarExtrasSync.HoodOpen, 11))
+                CarExtrasSync.ToggleHood();
+            if (NeonButton(new Rect(x + hbw + 8, cy, hbw, 34), CarExtrasSync.TrunkOpen ? "TRUNK: OPEN" : "TRUNK: CLOSED", ColCardAlt, ColAmber, CarExtrasSync.TrunkOpen, 11))
+                CarExtrasSync.ToggleTrunk();
+            if (NeonButton(new Rect(x + (hbw + 8) * 2, cy, hbw, 34), CarExtrasSync.DoorsOpen ? "DOORS: OPEN" : "DOORS: CLOSED", ColCardAlt, ColAmber, CarExtrasSync.DoorsOpen, 11))
+                CarExtrasSync.ToggleDoors();
+            cy += 50;
+
+            Fill(new Rect(x, cy, w, 1f), ColBorder);
+            cy += 12;
+            GUI.Label(new Rect(x, cy, w, 18), "SIGNALS, FLASH & HORN (HOTKEYS: [H] HORN • [J] FLASH):", _mutedStyle);
+            cy += 22;
+            float sbw = (w - 24) / 5f;
+            if (NeonButton(new Rect(x, cy, sbw, 34), "◀ LEFT", ColCardAlt, ColAmber, CarExtrasSync.LocalSignal == 2, 10))
+                CarExtrasSync.SetSignal(2);
+            if (NeonButton(new Rect(x + sbw + 6, cy, sbw, 34), "▲ HAZARDS", ColCardAlt, ColRed, CarExtrasSync.LocalSignal == 3, 10))
+                CarExtrasSync.SetSignal(3);
+            if (NeonButton(new Rect(x + (sbw + 6) * 2, cy, sbw, 34), "RIGHT ▶", ColCardAlt, ColAmber, CarExtrasSync.LocalSignal == 1, 10))
+                CarExtrasSync.SetSignal(1);
+            if (NeonButton(new Rect(x + (sbw + 6) * 3, cy, sbw, 34), "FLASH [J]", ColCyanDark, ColCyan, CarExtrasSync.FlashingBeam, 10))
+                CarExtrasSync.TriggerHighBeamFlash();
+            if (NeonButton(new Rect(x + (sbw + 6) * 4, cy, sbw, 34), "HORN [H]", ColGreenDark, ColGreen, CarExtrasSync.HornPressed, 10))
+                CarExtrasSync.TriggerHorn();
+            cy += 52;
+
+            bool meet = CarExtrasSync.CarMeetNoCollision;
+            if (NeonButton(new Rect(x, cy, 260, 32), meet ? "CAR MEET NO-COLLISION: ON" : "CAR MEET NO-COLLISION: OFF", ColCardAlt, meet ? ColGreen : ColMuted, meet, 10))
+                CarExtrasSync.SetCarMeetNoCollision(!meet, broadcast: Session.IsLocalLeader);
+        }
+
+        private void DrawWeatherTab(float left, float y, float width, bool inSession)
+        {
+            bool syncAll = WeatherManager.LeaderSyncWeather;
+            bool lockedByLeader = inSession && syncAll && !Session.IsLocalLeader;
+            float cardH = (inSession && Session.IsLocalLeader) ? 396f : 322f;
+            DrawCard(new Rect(left, y, width, cardH), ColCard, ColAmber * 0.65f);
+
+            float x = left + 18;
+            float w = width - 36;
+            float cy = y + 16;
+
+            var hdrS = new GUIStyle(_titleStyle) { fontSize = 15 };
+            hdrS.normal.textColor = ColAmber;
+            GUI.Label(new Rect(x, cy, 320, 24), "WEATHER & VISUAL FX", hdrS);
+
+            var subS = new GUIStyle(_mutedStyle) { fontSize = 10, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleRight };
+            subS.normal.textColor = lockedByLeader ? ColAmber : ColGreen;
+            GUI.Label(new Rect(x + w - 260, cy + 2, 260, 20),
+                lockedByLeader ? "LOCKED BY ROOM LEADER" : "INDEPENDENT LOCAL SETTINGS", subS);
+            cy += 34;
+
+            GUI.Label(new Rect(x, cy, w, 18), "WEATHER PRESET:", _mutedStyle);
+            cy += 22;
+
+            var wMode = WeatherManager.CurrentMode;
+            float bw = (w - 16) / 3f;
+            WeatherMode[] modes =
+            {
+                WeatherMode.NightDefault, WeatherMode.RainyNight, WeatherMode.RainyMorning,
+                WeatherMode.MidnightFog, WeatherMode.SunsetGolden, WeatherMode.Thunderstorm
+            };
+            Color[] accents = { ColMuted, ColAmber, ColCyan, new Color(0.55f, 0.72f, 1f), new Color(1f, 0.56f, 0.24f), new Color(0.75f, 0.85f, 1f) };
+            for (int i = 0; i < modes.Length; i++)
+            {
+                int row = i / 3;
+                int col = i % 3;
+                bool active = wMode == modes[i];
+                var mr = new Rect(x + col * (bw + 8), cy + row * 40, bw, 34);
+                if (!lockedByLeader)
+                {
+                    if (NeonButton(mr, WeatherManager.DisplayName(modes[i]), ColCardAlt, accents[i], active, 10))
+                    {
+                        WeatherManager.SetLocal(modes[i], notify: true);
+                        if (inSession && Session.IsLocalLeader && syncAll)
+                            Transport.SendWeather(WeatherManager.PackNetworkWeather(modes[i], true));
+                    }
+                }
+                else
+                {
+                    DrawCard(mr, ColCardAlt, active ? accents[i] : ColBorder);
+                    var ls = new GUIStyle(_centerStyle) { fontSize = 10, fontStyle = FontStyle.Bold };
+                    ls.normal.textColor = active ? accents[i] : ColMuted;
+                    GUI.Label(mr, WeatherManager.DisplayName(modes[i]), ls);
+                }
+            }
+            cy += 88;
+
+            bool wetOn = WeatherManager.WetEffectsEnabled;
+            bool wActive = wMode != WeatherMode.NightDefault;
+            if (NeonButton(new Rect(x, cy, 240, 32),
+                wetOn ? "WET ROAD & CAR FX: ON" : "WET ROAD & CAR FX: OFF",
+                ColCardAlt, wetOn ? ColCyan : ColMuted, wetOn && wActive, 11))
+            {
+                WeatherManager.SetWetEffects(!wetOn);
+            }
+            GUI.Label(new Rect(x + 252, cy + 6, w - 252, 20), "Puddle reflections & car droplets in rain", _mutedStyle);
+            cy += 48;
+
+            GUI.Label(new Rect(x, cy, w, 18), "SUN GLARE / ROAD REFLECTION INTENSITY:", _mutedStyle);
+            cy += 22;
+
+            float glare = WeatherManager.SunGlareLevel;
+            float rx = x;
+            if (NeonButton(new Rect(rx, cy, 34, 30), "-", ColCardAlt, ColCyan, fontSize: 15))
+                WeatherManager.SetSunGlare(glare - 0.10f);
+            rx += 40;
+
+            var barRect = new Rect(rx, cy, 224, 30);
+            DrawCard(barRect, new Color(0.04f, 0.05f, 0.09f, 0.95f), ColBorder);
+            float fillW = Mathf.Max(0f, (barRect.width - 4f) * glare);
+            if (fillW > 1f)
+                Fill(new Rect(barRect.x + 2f, barRect.y + 2f, fillW, barRect.height - 4f),
+                    wMode == WeatherMode.RainyMorning ? ColCyan * 0.78f : ColAmber * 0.78f);
+            var barTxtS = new GUIStyle(_centerStyle) { fontSize = 11, fontStyle = FontStyle.Bold };
+            barTxtS.normal.textColor = ColText;
+            GUI.Label(barRect, $"{Mathf.RoundToInt(glare * 100f)}%", barTxtS);
+            rx += 230;
+
+            if (NeonButton(new Rect(rx, cy, 34, 30), "+", ColCardAlt, ColCyan, fontSize: 15))
+                WeatherManager.SetSunGlare(glare + 0.10f);
+            rx += 44;
+
+            float[] gPresets = { 0.00f, 0.35f, 0.65f, 1.00f };
+            string[] gLabels = { "0%", "35%", "65%", "100%" };
+            float pw = (w - (rx - x) - 18) / 4f;
+            for (int i = 0; i < gPresets.Length; i++)
+            {
+                bool active = Mathf.Abs(glare - gPresets[i]) <= 0.03f;
+                if (NeonButton(new Rect(rx + i * (pw + 6), cy, pw, 30), gLabels[i], ColCardAlt, ColCyan, active, 10))
+                    WeatherManager.SetSunGlare(gPresets[i], notify: true);
+            }
+            cy += 48;
+
+            if (inSession && Session.IsLocalLeader)
+            {
+                Fill(new Rect(x, cy, w, 1f), ColBorder);
+                cy += 14;
+                GUI.Label(new Rect(x, cy, w, 18), "ROOM WEATHER SYNC (LEADER ONLY):", _mutedStyle);
+                cy += 22;
+                if (NeonButton(new Rect(x, cy, 240, 32),
+                    syncAll ? "SYNC ALL PLAYERS: ON" : "SYNC ALL PLAYERS: OFF",
+                    ColCardAlt, syncAll ? ColAmber : ColMuted, syncAll, 11))
+                {
+                    bool nextSync = !syncAll;
+                    WeatherManager.SetLeaderSyncWeather(nextSync);
+                    Transport.SendWeather(WeatherManager.PackNetworkWeather(WeatherManager.CurrentMode, nextSync));
+                }
+                GUI.Label(new Rect(x + 252, cy + 6, w - 252, 20),
+                    syncAll ? "Forcing your weather for everyone" : "Players pick their own weather", _mutedStyle);
+            }
         }
 
         private void DrawRaceChallengePanel(float left, float y, float width)
@@ -945,9 +1360,8 @@ namespace NightRunnersOnline.UI
                 string txt = sec > 0 ? sec.ToString() : "GO!";
                 var box = new Rect(sw * 0.5f - 115, sh * 0.28f, 230, 114);
                 DrawCard(box, new Color(0.03f, 0.04f, 0.07f, 0.78f), sec > 0 ? ColAmber : ColGreen);
-                var st = new GUIStyle(_centerStyle) { fontSize = 58, fontStyle = FontStyle.Bold };
-                st.normal.textColor = sec > 0 ? ColAmber : ColGreen;
-                GUI.Label(box, txt, st);
+                _countdownStyle.normal.textColor = sec > 0 ? ColAmber : ColGreen;
+                GUI.Label(box, txt, _countdownStyle);
             }
             else if (RaceManager.Phase == RacePhase.Racing)
             {
@@ -955,10 +1369,9 @@ namespace NightRunnersOnline.UI
                 DrawCard(box, new Color(0.04f, 0.05f, 0.09f, 0.88f), RaceManager.Position == 1 ? ColAmber : ColCyan);
                 Fill(new Rect(box.x, box.y, box.width, 3), RaceManager.Position == 1 ? ColAmber : ColCyan);
 
-                var st = new GUIStyle(_centerStyle) { fontSize = 16, fontStyle = FontStyle.Bold };
-                st.normal.textColor = RaceManager.Position == 1 ? ColAmber : ColText;
+                _raceTitleStyle.normal.textColor = RaceManager.Position == 1 ? ColAmber : ColText;
                 GUI.Label(new Rect(box.x, box.y + 8, box.width, 26),
-                    $"P{RaceManager.Position}/2    |    {RaceManager.FormatTime(RaceManager.ElapsedTime)}    |    ¥{RaceManager.Wager:N0}", st);
+                    $"P{RaceManager.Position}/2    |    {RaceManager.FormatTime(RaceManager.ElapsedTime)}    |    ¥{RaceManager.Wager:N0}", _raceTitleStyle);
 
                 string dirHint = "";
                 if (RaceManager.TryGetNextCheckpoint(out Vector3 cpPos, out bool isFinish))
@@ -977,30 +1390,15 @@ namespace NightRunnersOnline.UI
                         }
                     }
 
-                    st.fontSize = 13; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColCyan;
+                    _raceSubStyle.normal.textColor = ColCyan;
                     GUI.Label(new Rect(box.x, box.y + 38, box.width, 24),
-                        $"CP {Mathf.Min(RaceManager.CheckpointIndex + 1, RaceManager.TotalCheckpoints)}/{RaceManager.TotalCheckpoints}   •   {RaceManager.DistanceToNext:0}m   •   {dirHint}", st);
-
-                    var cam = Camera.main;
-                    if (cam != null)
-                    {
-                        Vector3 sp = cam.WorldToScreenPoint(cpPos + Vector3.up * 4f);
-                        if (sp.z > 0f)
-                        {
-                            float gx = Mathf.Clamp(sp.x, 50f, sw - 50f);
-                            float gy = Mathf.Clamp(sh - sp.y, 92f, sh - 40f);
-                            var cs = new GUIStyle(_centerStyle) { fontSize = 14, fontStyle = FontStyle.Bold };
-                            cs.normal.textColor = isFinish ? ColAmber : ColCyan;
-                            GUI.Label(new Rect(gx - 80, gy - 14, 160, 28),
-                                isFinish ? $"★ FINISH {RaceManager.DistanceToNext:0}m" : $"◆ CP {RaceManager.DistanceToNext:0}m", cs);
-                        }
-                    }
+                        $"CP {Mathf.Min(RaceManager.CheckpointIndex + 1, RaceManager.TotalCheckpoints)}/{RaceManager.TotalCheckpoints}   •   {RaceManager.DistanceToNext:0}m   •   {dirHint}", _raceSubStyle);
                 }
                 else
                 {
-                    st.fontSize = 13; st.fontStyle = FontStyle.Normal; st.normal.textColor = ColCyan;
+                    _raceSubStyle.normal.textColor = ColCyan;
                     GUI.Label(new Rect(box.x, box.y + 38, box.width, 24),
-                        $"CP {Mathf.Min(RaceManager.CheckpointIndex + 1, RaceManager.TotalCheckpoints)}/{RaceManager.TotalCheckpoints}   •   NEXT: {RaceManager.DistanceToNext:0}m", st);
+                        $"CP {Mathf.Min(RaceManager.CheckpointIndex + 1, RaceManager.TotalCheckpoints)}/{RaceManager.TotalCheckpoints}   •   NEXT: {RaceManager.DistanceToNext:0}m", _raceSubStyle);
                 }
             }
             else if (RaceManager.Phase == RacePhase.Finished)
@@ -1058,30 +1456,42 @@ namespace NightRunnersOnline.UI
             if (!Session.InSession) return;
             GUI.matrix = Matrix4x4.identity;
 
+            int pCount = Session.Players.Count;
+            int money = RaceManager.CurrentMoney;
+            if (pCount != _lastBadgePlayers || money != _lastBadgeMoney)
+            {
+                _lastBadgePlayers = pCount;
+                _lastBadgeMoney = money;
+                _cachedBadgeText = $"[F8] ONLINE  {pCount}/{Const.MaxPlayers}   •   ¥{money:N0}";
+            }
+
             var badge = new Rect(14, 14, 230, 28);
             DrawCard(badge, new Color(0.05f, 0.06f, 0.10f, 0.80f), ColCyan * 0.65f);
-            var bs = new GUIStyle(_labelStyle) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            bs.normal.textColor = ColCyan;
-            GUI.Label(badge, $"[F8] ONLINE  {Session.Players.Count}/{Const.MaxPlayers}   •   ¥{RaceManager.CurrentMoney:N0}", bs);
+            GUI.Label(badge, _cachedBadgeText, _badgeStyle);
 
-            var cam = Camera.main;
+            var gm = Bootstrap.Ghosts;
+            if (gm == null || gm.Count == 0) return;
+
+            var cam = LocalCar.MainCam;
             var local = LocalCar.Car;
             if (cam == null || !LocalCar.Alive(local)) return;
             Vector3 me = local.transform.position;
+            Vector3 camPos = cam.transform.position;
+            Vector3 camFwd = cam.transform.forward;
 
-            var ghostSnap = Bootstrap.Ghosts?.All != null
-                ? new System.Collections.Generic.List<GhostCar>(Bootstrap.Ghosts.All)
-                : null;
-            if (ghostSnap == null) return;
-            foreach (var ghost in ghostSnap)
+            bool inRace = RaceManager.Phase == RacePhase.Racing || RaceManager.Phase == RacePhase.Countdown;
+            float maxTagDist = inRace ? 100f : 140f;
+            float yOffset = inRace ? 2.45f : 2.25f;
+
+            foreach (var ghost in gm.All)
             {
                 if (ghost == null || !LocalCar.Alive(ghost.Root)) continue;
-                Vector3 target = ghost.Root.transform.position;
-                Vector3 toTarget = target - cam.transform.position;
-                if (Vector3.Dot(cam.transform.forward, toTarget) <= 0f) continue;
+                Vector3 target = ghost.Root.transform.position + Vector3.up * yOffset;
+                Vector3 toTarget = target - camPos;
+                if (Vector3.Dot(camFwd, toTarget) <= 0f) continue;
 
-                float dist = Vector3.Distance(me, target);
-                if (dist > 140f) continue;
+                float dist = Vector3.Distance(me, ghost.Root.transform.position);
+                if (dist > maxTagDist) continue;
 
                 Vector3 world = cam.WorldToScreenPoint(target);
                 bool onScreen = world.z > 0f && world.x >= 0f && world.x <= Screen.width &&
@@ -1089,9 +1499,10 @@ namespace NightRunnersOnline.UI
                 if (!onScreen) continue;
 
                 Vector2 point = new Vector2(world.x, Screen.height - world.y);
-                var style = new GUIStyle(_centerStyle) { fontSize = 13, fontStyle = FontStyle.Bold };
-                style.normal.textColor = MapRadar.ColorFor(ghost.Guid);
-                GUI.Label(new Rect(point.x - 90, point.y - 12, 180, 22), $"{ghost.Name}  {dist:0}m", style);
+                var tc = MapRadar.ColorFor(ghost.Guid);
+                tc.a = inRace ? 0.78f : 0.85f;
+                _ghostTagStyle.normal.textColor = tc;
+                GUI.Label(new Rect(point.x - 90, point.y - 10, 180, 20), $"{ghost.Name}  {dist:0}m", _ghostTagStyle);
             }
         }
 
@@ -1102,9 +1513,99 @@ namespace NightRunnersOnline.UI
             GUI.matrix = Matrix4x4.identity;
             var rect = new Rect(Screen.width * 0.5f - 280, Screen.height - 90, 560, 34);
             DrawCard(rect, new Color(0.05f, 0.07f, 0.12f, 0.90f), ColCyan * 0.8f);
-            var s = new GUIStyle(_centerStyle) { fontSize = 13, fontStyle = FontStyle.Bold };
-            s.normal.textColor = ColText;
-            GUI.Label(rect, Session.Notice, s);
+            GUI.Label(rect, Session.Notice, _noticeStyle);
+            GUI.matrix = old;
+        }
+
+        private void DrawPhotoHint()
+        {
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.identity;
+            var rect = new Rect(14, Screen.height - 44, 480, 30);
+            DrawCard(rect, new Color(0.04f, 0.05f, 0.09f, 0.78f), ColCyan * 0.6f);
+            GUI.Label(rect, "PHOTO CAM  |  WASD Move • Q/E Height • RMB Look • Scroll FOV • F9 Exit", _noticeStyle);
+            GUI.matrix = old;
+        }
+
+        private void DrawVoiceSpeakersHud()
+        {
+            if (!Session.InSession) return;
+            VoiceChat.FillActiveSpeakers(_activeSpeakers);
+            if (_activeSpeakers.Count == 0) return;
+
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.identity;
+            float y = 16f;
+            for (int i = 0; i < _activeSpeakers.Count && i < 4; i++)
+            {
+                var r = new Rect(Screen.width - 214, y, 198, 26);
+                DrawCard(r, new Color(0.04f, 0.10f, 0.07f, 0.88f), ColGreen);
+                _badgeStyle.normal.textColor = ColGreen;
+                GUI.Label(r, $"MIC • {_activeSpeakers[i]}", _badgeStyle);
+                y += 30f;
+            }
+            _badgeStyle.normal.textColor = ColCyan;
+            GUI.matrix = old;
+        }
+
+        private void DrawGameModesHud()
+        {
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.identity;
+            float sw = Screen.width;
+
+            if (GameModes.GroupInviteActive)
+            {
+                var box = new Rect(sw * 0.5f - 210, 120, 420, 96);
+                DrawCard(box, ColBg, ColAmber);
+                _raceTitleStyle.normal.textColor = ColAmber;
+                GUI.Label(new Rect(box.x, box.y + 8, box.width, 24), $"GROUP RACE INVITE  •  ¥{GameModes.GroupInviteWager:N0}", _raceTitleStyle);
+                if (NeonButton(new Rect(box.x + 24, box.y + 46, 176, 34), "JOIN RACE", ColGreenDark, ColGreen, fontSize: 12))
+                    GameModes.JoinGroupRace();
+                if (NeonButton(new Rect(box.x + 220, box.y + 46, 176, 34), "SKIP", ColRedDark, ColRed, fontSize: 12))
+                    GameModes.DismissGroupInvite();
+            }
+
+            if (GameModes.Current == ActiveGameMode.DriftBattle)
+            {
+                var box = new Rect(sw * 0.5f - 190, 14, 380, 68);
+                DrawCard(box, new Color(0.04f, 0.05f, 0.09f, 0.88f), GameModes.IsTandem ? ColAmber : ColGreen);
+                _raceTitleStyle.normal.textColor = GameModes.IsTandem ? ColAmber : ColGreen;
+                string tandem = GameModes.IsTandem ? "  •  2x TANDEM!" : "";
+                GUI.Label(new Rect(box.x, box.y + 8, box.width, 26), $"DRIFT {GameModes.MyDriftScore:N0} PTS{tandem}", _raceTitleStyle);
+                _raceSubStyle.normal.textColor = ColText;
+                GUI.Label(new Rect(box.x, box.y + 38, box.width, 22), $"TIME: {Mathf.Max(0f, GameModes.TimerRemaining):0.0}s   •   COMBO: +{GameModes.CurrentDriftCombo:N0}", _raceSubStyle);
+            }
+            else if (GameModes.Current == ActiveGameMode.DragRoll)
+            {
+                var box = new Rect(sw * 0.5f - 210, 14, 420, 64);
+                DrawCard(box, new Color(0.04f, 0.05f, 0.09f, 0.88f), ColCyan);
+                _raceTitleStyle.normal.textColor = ColCyan;
+                GUI.Label(new Rect(box.x, box.y + 8, box.width, 24), $"DRAG / ROLL  •  {GameModes.DragElapsed:F2}s", _raceTitleStyle);
+                _raceSubStyle.normal.textColor = ColText;
+                string s0 = GameModes.Split0to100 > 0 ? $"{GameModes.Split0to100:F2}s" : "--";
+                string s1 = GameModes.Split100to200 > 0 ? $"{GameModes.Split100to200:F2}s" : "--";
+                string s4 = GameModes.Split400m > 0 ? $"{GameModes.Split400m:F2}s" : "--";
+                GUI.Label(new Rect(box.x, box.y + 36, box.width, 20), $"0-100: {s0}  |  100-200: {s1}  |  400m: {s4}", _raceSubStyle);
+            }
+            else if (GameModes.Current == ActiveGameMode.TagPursuit)
+            {
+                bool iAmCop = GameModes.CopGuid == Session.MyGuid;
+                var box = new Rect(sw * 0.5f - 190, 14, 380, 60);
+                DrawCard(box, new Color(0.04f, 0.05f, 0.09f, 0.88f), iAmCop ? ColRed : ColCyan);
+                _raceTitleStyle.normal.textColor = iAmCop ? ColRed : ColCyan;
+                GUI.Label(new Rect(box.x, box.y + 8, box.width, 24), iAmCop ? "YOU ARE THE COP — TAG!" : "ESCAPE THE COP!", _raceTitleStyle);
+                _raceSubStyle.normal.textColor = ColText;
+                GUI.Label(new Rect(box.x, box.y + 34, box.width, 20), $"TIME LEFT: {Mathf.Max(0f, GameModes.TimerRemaining):0}s", _raceSubStyle);
+            }
+            else if (GameModes.IsRecordingRoute)
+            {
+                var box = new Rect(sw * 0.5f - 180, 52, 360, 32);
+                DrawCard(box, new Color(0.04f, 0.05f, 0.09f, 0.88f), ColAmber);
+                _raceSubStyle.normal.textColor = ColAmber;
+                GUI.Label(box, $"RECORDING ROUTE: {GameModes.RecordedRoutePoints.Count} CPs  •  Press [K] to drop CP", _raceSubStyle);
+            }
+
             GUI.matrix = old;
         }
     }

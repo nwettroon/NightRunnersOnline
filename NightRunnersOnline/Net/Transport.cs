@@ -86,6 +86,12 @@ namespace NightRunnersOnline.Net
             else NetHub.Instance?.SendAppearance(payload);
         }
 
+        public static void SendLiveryChunk(uint liveryHash, ushort chunkIdx, ushort totalChunks, byte[] chunk, int offset, int count, string to = null)
+        {
+            if (UseSteam) SteamNet.Instance?.SendLiveryChunk(liveryHash, chunkIdx, totalChunks, chunk, offset, count, to);
+            else NetHub.Instance?.SendLiveryChunk(liveryHash, chunkIdx, totalChunks, chunk, offset, count);
+        }
+
         public static void SendDonate(string to, int amount)
         {
             if (UseSteam) SteamNet.Instance?.SendDonate(to, amount);
@@ -96,6 +102,27 @@ namespace NightRunnersOnline.Net
         {
             if (UseSteam) SteamNet.Instance?.SendWeather(mode);
             else NetHub.Instance?.SendWeather(mode);
+        }
+
+        public static void SendTraffic(byte[] payload)
+        {
+            if (UseSteam) SteamNet.Instance?.SendTraffic(payload);
+            else NetHub.Instance?.SendTraffic(payload);
+        }
+
+        public static void SendFeature(FeatureOp subOp, System.Action<System.IO.BinaryWriter> write, string to = null, bool reliable = true)
+        {
+            using var ms = new System.IO.MemoryStream(256);
+            using (var w = new System.IO.BinaryWriter(ms)) write?.Invoke(w);
+            byte[] payload = ms.ToArray();
+            if (UseSteam) SteamNet.Instance?.SendFeature(subOp, payload, to, reliable);
+            else NetHub.Instance?.SendFeature(subOp, payload, to, reliable);
+        }
+
+        public static bool CanOpenSteamInvite => UseSteam && SteamNet.Instance != null && Session.InSession;
+        public static void OpenSteamInviteOverlay()
+        {
+            if (UseSteam) SteamNet.Instance?.OpenInviteOverlay();
         }
     }
 }

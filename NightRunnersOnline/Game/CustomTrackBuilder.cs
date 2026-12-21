@@ -13,10 +13,12 @@ namespace NightRunnersOnline.Game
         public GameObject Root;
         public Vector3 StartPos;
         public Vector3 StartForward;
+        public Vector3 StartLocalOffset;
         public Vector3 FinishPos;
         public Vector3 FinishForward;
         public float HalfWidth;
         public List<Vector3> Checkpoints = new();
+        public List<Vector3> CheckpointsLocal = new();
     }
 
     /// <summary>
@@ -31,6 +33,8 @@ namespace NightRunnersOnline.Game
         public const string DragId = "custom_drag";
         public const string CircuitId = "custom_circuit";
         public const string TougeId = "custom_touge";
+        public const string DownhillId = "custom_downhill";
+        public const string ArenaId = "custom_arena";
 
         private const float SkyElevation = 360f;
         private static Vector3 GetTrackAnchor() => LocalCar.WorldOrigin + new Vector3(0f, SkyElevation, 0f);
@@ -41,16 +45,22 @@ namespace NightRunnersOnline.Game
         private static Texture2D _curbTex;
         private static int _cachedRoadLayer = -1;
         private static PhysicMaterial _cachedRoadPhysMat;
+        private static string _cachedRoadTag;
+        private static Material _cachedRoadVisualMat;
         private static PhysicMaterial _smoothWallPhysMat;
+        private static bool _loggedRoadMiss;
 
         public static void ResetCachedRoadLayer()
         {
             _cachedRoadLayer = -1;
             _cachedRoadPhysMat = null;
+            _cachedRoadTag = null;
+            _cachedRoadVisualMat = null;
+            _loggedRoadMiss = false;
         }
 
         public static bool IsCustomTrack(string routeId)
-            => routeId == DragId || routeId == CircuitId || routeId == TougeId;
+            => routeId == DragId || routeId == CircuitId || routeId == TougeId || routeId == DownhillId || routeId == ArenaId;
 
         public static List<RaceRouteOption> GetTrackOptions()
         {
@@ -58,7 +68,9 @@ namespace NightRunnersOnline.Game
             {
                 new RaceRouteOption { Id = DragId, DisplayName = "[SKY TRACK] Skyline Drag (2.5 km)", IsCustom = true },
                 new RaceRouteOption { Id = CircuitId, DisplayName = "[SKY TRACK] Midnight Circuit (Loop)", IsCustom = true },
-                new RaceRouteOption { Id = TougeId, DisplayName = "[SKY TRACK] Neon Drift Touge (S-Curves)", IsCustom = true }
+                new RaceRouteOption { Id = TougeId, DisplayName = "[SKY TRACK] Neon Drift Touge (S-Curves)", IsCustom = true },
+                new RaceRouteOption { Id = DownhillId, DisplayName = "[SKY TRACK] Mount Akina Downhill (3D)", IsCustom = true },
+                new RaceRouteOption { Id = ArenaId, DisplayName = "[SKY TRACK] Neon Drift Park & Stunt Arena", IsCustom = true }
             };
         }
 
@@ -80,6 +92,25 @@ namespace NightRunnersOnline.Game
             }
         }
 
+        public static void EnsureCarCollidesWithRoadLayer(RCC_CarControllerV3 car, int roadLayer)
+        {
+            if (!LocalCar.Alive(car) || roadLayer < 0) return;
+            try
+            {
+                Physics.IgnoreLayerCollision(car.gameObject.layer, roadLayer, false);
+                var wcs = car.GetComponentsInChildren<RCC_WheelCollider>(true);
+                if (wcs != null)
+                {
+                    for (int i = 0; i < wcs.Length; i++)
+                    {
+                        if (wcs[i] != null && wcs[i].gameObject != null)
+                            Physics.IgnoreLayerCollision(wcs[i].gameObject.layer, roadLayer, false);
+                    }
+                }
+            }
+            catch { }
+        }
+
         /// <summary>
         /// Raycasts directly underneath the player's car (ignoring triggers & self) to find the EXACT
         /// solid physics layer and asphalt PhysicMaterial that RCC WheelColliders drive on.
@@ -87,8 +118,10 @@ namespace NightRunnersOnline.Game
         public static int GetRoadLayer()
         {
             if (_cachedRoadLayer >= 0) return _cachedRoadLayer;
+            if (!LocalCar.IsDriving) return 0;
 
             int resolved = 0; // Default layer fallback
+            bool foundHit = false;
             try
             {
                 var car = LocalCar.Car;
@@ -107,15 +140,79 @@ namespace NightRunnersOnline.Game
                             if (col == null || col.isTrigger || col.gameObject == null) continue;
                             if (col.transform.IsChildOf(car.transform) || col.transform == car.transform) continue;
                             int layer = col.gameObject.layer;
-                            if (layer == carLayer) continue;
                             if (Physics.GetIgnoreLayerCollision(carLayer, layer)) continue;
                             if (h.distance < bestDist)
                             {
                                 bestDist = h.distance;
                                 resolved = layer;
+                                foundHit = true;
                                 if (col.sharedMaterial != null) _cachedRoadPhysMat = col.sharedMaterial;
+                                try
+                                {
+                                    string tg = col.gameObject.tag;
+                                    if (!string.IsNullOrEmpty(tg) && tg != "Untagged") _cachedRoadTag = tg;
+                                }
+                                catch { }
+                                try
+                                {
+                                    var mr = col.GetComponent<MeshRenderer>() ?? col.GetComponentInParent<MeshRenderer>();
+                                    if (mr != null && IsUsableRoadMaterial(mr.sharedMaterial))
+                                        _cachedRoadVisualMat = new Material(mr.sharedMaterial);
+                                }
+                                catch { }
                             }
                         }
+                    }
+
+                    // If collider itself had no visual MeshRenderer, grab the closest city road/asphalt material!
+                    if (_cachedRoadVisualMat == null)
+                    {
+                        try
+                        {
+                            var ds = LocalCar.DrivingScene;
+                            if (LocalCar.Alive(ds) && ds.roadColliders != null)
+                            {
+                                var mrs = ds.roadColliders.GetComponentsInChildren<MeshRenderer>(false);
+                                if (mrs != null)
+                                {
+                                    for (int i = 0; i < mrs.Length; i++)
+                                    {
+                                        if (mrs[i] != null && IsUsableRoadMaterial(mrs[i].sharedMaterial))
+                                        {
+                                            _cachedRoadVisualMat = new Material(mrs[i].sharedMaterial);
+                                            break;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        catch { }
+                    }
+                    if (_cachedRoadVisualMat == null)
+                    {
+                        try
+                        {
+                            var mrs = UnityEngine.Object.FindObjectsOfType<MeshRenderer>();
+                            if (mrs != null)
+                            {
+                                for (int i = 0; i < mrs.Length; i++)
+                                {
+                                    var mr = mrs[i];
+                                    if (mr == null || !mr.enabled || !mr.gameObject.activeInHierarchy) continue;
+                                    if (mr.GetComponentInParent<CarLocalCustom>() != null) continue;
+                                    if (!IsUsableRoadMaterial(mr.sharedMaterial)) continue;
+                                    string nm = (mr.gameObject.name ?? "").ToLowerInvariant();
+                                    string mn = (mr.sharedMaterial.name ?? "").ToLowerInvariant();
+                                    if (nm.Contains("road") || nm.Contains("asphalt") || nm.Contains("highway") ||
+                                        mn.Contains("road") || mn.Contains("asphalt") || mn.Contains("highway"))
+                                    {
+                                        _cachedRoadVisualMat = new Material(mr.sharedMaterial);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        catch { }
                     }
 
                     if (_cachedRoadPhysMat == null)
@@ -129,30 +226,43 @@ namespace NightRunnersOnline.Game
                         catch { }
                     }
 
-                    Physics.IgnoreLayerCollision(carLayer, resolved, false);
-                    var wcs = car.GetComponentsInChildren<RCC_WheelCollider>(true);
-                    if (wcs != null)
-                    {
-                        for (int i = 0; i < wcs.Length; i++)
-                        {
-                            if (wcs[i] != null && wcs[i].gameObject != null)
-                                Physics.IgnoreLayerCollision(wcs[i].gameObject.layer, resolved, false);
-                        }
-                    }
+                    EnsureCarCollidesWithRoadLayer(car, resolved);
 
-                    _cachedRoadLayer = resolved;
-                    Session.Log?.LogInfo($"Road layer resolved: {resolved} ({LayerMask.LayerToName(resolved)}) physMat={(_cachedRoadPhysMat != null ? _cachedRoadPhysMat.name : "none")}");
+                    if (foundHit)
+                    {
+                        _cachedRoadLayer = resolved;
+                        Session.Log?.LogInfo(
+                            $"Road layer resolved: {resolved} ({LayerMask.LayerToName(resolved)}) tag={_cachedRoadTag ?? "none"} " +
+                            $"physMat={(_cachedRoadPhysMat != null ? _cachedRoadPhysMat.name : "none")} " +
+                            $"visMat={(_cachedRoadVisualMat != null ? _cachedRoadVisualMat.name : "procedural")}");
+                    }
+                    else if (!_loggedRoadMiss)
+                    {
+                        _loggedRoadMiss = true;
+                        Session.Log?.LogWarning($"Road layer raycast missed (not caching); using fallback {resolved}");
+                    }
                 }
             }
             catch { }
             return resolved;
         }
 
+        private static bool IsUsableRoadMaterial(Material m)
+        {
+            if (m == null || !LocalCar.Alive(m) || m.shader == null) return false;
+            string sn = (m.shader.name ?? "").ToLowerInvariant();
+            string mn = (m.name ?? "").ToLowerInvariant();
+            if (sn.Contains("unlit") || sn.Contains("particle") || sn.Contains("sprite") || sn.Contains("ui")) return false;
+            if (mn.Contains("neon") || mn.Contains("gps") || mn.Contains("minimap") || mn.Contains("sky") || mn.Contains("glass")) return false;
+            return true;
+        }
+
         public static BuiltTrack Build(string trackId)
         {
             EnsureTextures();
-            // Resolve road layer & asphalt PhysicMaterial once before spawning geometry
-            _ = GetRoadLayer();
+            // Resolve road layer & asphalt PhysicMaterial and always ensure current car collides with it
+            int rl = GetRoadLayer();
+            EnsureCarCollidesWithRoadLayer(LocalCar.Car, rl);
 
             var root = new GameObject("NRP_CustomTrack_" + trackId);
             UnityEngine.Object.DontDestroyOnLoad(root);
@@ -161,10 +271,16 @@ namespace NightRunnersOnline.Game
             {
                 CircuitId => BuildCircuit(root),
                 TougeId => BuildTouge(root),
+                DownhillId => BuildDownhill(root),
+                ArenaId => BuildArena(root),
                 _ => BuildDrag(root)
             };
             built.Id = trackId;
             built.Root = root;
+            built.StartLocalOffset = root.transform.InverseTransformPoint(built.StartPos);
+            built.CheckpointsLocal.Clear();
+            for (int i = 0; i < built.Checkpoints.Count; i++)
+                built.CheckpointsLocal.Add(root.transform.InverseTransformPoint(built.Checkpoints[i]));
 
             try
             {
@@ -175,7 +291,7 @@ namespace NightRunnersOnline.Game
             catch { }
 
             Physics.SyncTransforms();
-            Session.Log?.LogInfo($"Custom track ready: {built.Name} at {built.StartPos} layer={GetRoadLayer()} ({built.Checkpoints.Count} CPs)");
+            Session.Log?.LogInfo($"Custom track ready: {built.Name} at {built.StartPos} layer={rl} ({built.Checkpoints.Count} CPs)");
             return built;
         }
 
@@ -241,6 +357,7 @@ namespace NightRunnersOnline.Game
             var roadMat = MakeRoadMaterial(1f, 1f);
             var roadGo = new GameObject("DragRoad_Seamless");
             roadGo.layer = roadLayer;
+            if (!string.IsNullOrEmpty(_cachedRoadTag)) { try { roadGo.tag = _cachedRoadTag; } catch { } }
             roadGo.transform.SetParent(root.transform, false);
             roadGo.transform.position = anchor + new Vector3(0f, 0f, midZ);
             var bc = roadGo.AddComponent<BoxCollider>();
@@ -248,9 +365,10 @@ namespace NightRunnersOnline.Game
             bc.size = new Vector3(halfWidth * 2f, slabThickness, totalLen);
             if (_cachedRoadPhysMat != null) bc.sharedMaterial = _cachedRoadPhysMat;
 
-            // Visual road ribbon with crisp repeating lane markings (UV.y = meters / 20)
+            // Visual road ribbon (real game asphalt tiling or crisp fallback markings)
             var roadPts = new List<Vector3> { anchor + new Vector3(0f, 0f, totalStart), anchor + new Vector3(0f, 0f, totalEnd) };
-            CreateRibbonVisual(root, "DragRoadVisual", roadPts, false, -halfWidth, halfWidth, 0f, 0f, roadMat, 20f, 1f);
+            bool realRoad = _cachedRoadVisualMat != null && LocalCar.Alive(_cachedRoadVisualMat);
+            CreateRibbonVisual(root, "DragRoadVisual", roadPts, false, -halfWidth, halfWidth, 0f, 0f, roadMat, realRoad ? 12f : 20f, realRoad ? 2f : 1f);
 
             // ONE SINGLE seamless Left & Right Guardrail BoxCollider with smooth low-friction wall material
             var wallMat = MakeWallMaterial(totalLen / 18f, 1f);
@@ -321,12 +439,12 @@ namespace NightRunnersOnline.Game
             };
             for (int i = 0; i < ctrl.Count; i++) ctrl[i] += anchor;
 
-            var pts = SampleCatmullRom(ctrl, closed: true, samplesPerSegment: 20);
+            var pts = SampleCatmullRom(ctrl, closed: true, samplesPerSegment: 36);
             const float halfWidth = 13.5f;
             Color neonA = new Color(0.12f, 0.94f, 1f);
             Color neonB = new Color(1f, 0.24f, 0.45f);
 
-            BuildSeamlessMeshTrack(root, pts, closed: true, halfWidth, neonA, neonB, archEvery: 18, addCurbs: true, addEndCaps: false);
+            BuildSeamlessMeshTrack(root, pts, closed: true, halfWidth, neonA, neonB, archEvery: 30, addCurbs: true, addEndCaps: false);
 
             Vector3 startPos = pts[0];
             Vector3 startFwd = (pts[1] - pts[0]); startFwd.y = 0f; startFwd.Normalize();
@@ -375,12 +493,12 @@ namespace NightRunnersOnline.Game
             };
             for (int i = 0; i < ctrl.Count; i++) ctrl[i] += anchor;
 
-            var pts = SampleCatmullRom(ctrl, closed: false, samplesPerSegment: 20);
+            var pts = SampleCatmullRom(ctrl, closed: false, samplesPerSegment: 36);
             const float halfWidth = 12.5f;
             Color neonA = new Color(1f, 0.74f, 0.12f);
             Color neonB = new Color(1f, 0.16f, 0.68f);
 
-            BuildSeamlessMeshTrack(root, pts, closed: false, halfWidth, neonA, neonB, archEvery: 18, addCurbs: true, addEndCaps: true);
+            BuildSeamlessMeshTrack(root, pts, closed: false, halfWidth, neonA, neonB, archEvery: 30, addCurbs: true, addEndCaps: true);
 
             int startIdx = 12;
             int finishIdx = pts.Count - 20;
@@ -413,6 +531,148 @@ namespace NightRunnersOnline.Game
                 FinishPos = finishPos,
                 FinishForward = finishFwd,
                 HalfWidth = halfWidth,
+                Checkpoints = cps
+            };
+        }
+
+        private static BuiltTrack BuildDownhill(GameObject root)
+        {
+            Vector3 anchor = GetTrackAnchor();
+            var ctrl = new List<Vector3>
+            {
+                new Vector3(0f, 130f, -60f),
+                new Vector3(0f, 126f, 140f),
+                new Vector3(135f, 112f, 340f),
+                new Vector3(260f, 96f, 520f),
+                new Vector3(95f, 78f, 730f),
+                new Vector3(-130f, 60f, 890f),
+                new Vector3(-240f, 44f, 1080f),
+                new Vector3(-70f, 28f, 1280f),
+                new Vector3(180f, 12f, 1450f),
+                new Vector3(270f, -2f, 1660f),
+                new Vector3(85f, -14f, 1860f),
+                new Vector3(-40f, -24f, 2060f),
+                new Vector3(-40f, -28f, 2280f)
+            };
+            for (int i = 0; i < ctrl.Count; i++) ctrl[i] += anchor;
+
+            var pts = SampleCatmullRom(ctrl, closed: false, samplesPerSegment: 36);
+            const float halfWidth = 12.5f;
+            Color neonA = new Color(0.18f, 0.90f, 1f);
+            Color neonB = new Color(1f, 0.36f, 0.14f);
+
+            BuildSeamlessMeshTrack(root, pts, closed: false, halfWidth, neonA, neonB, archEvery: 30, addCurbs: true, addEndCaps: true);
+
+            int startIdx = 10;
+            int finishIdx = pts.Count - 18;
+            Vector3 startPos = pts[startIdx];
+            Vector3 startFwd = pts[startIdx + 1] - pts[startIdx]; startFwd.y = 0f; startFwd.Normalize();
+            Vector3 finishPos = pts[finishIdx];
+            Vector3 finishFwd = pts[finishIdx + 1] - pts[finishIdx]; finishFwd.y = 0f; finishFwd.Normalize();
+
+            AddCheckeredStrip(root, startPos, startFwd, halfWidth, 4.5f);
+            AddGantry(root, startPos, startFwd, halfWidth + 0.5f, neonA, 10f, true);
+            AddCheckeredStrip(root, finishPos, finishFwd, halfWidth, 6f);
+            AddGantry(root, finishPos, finishFwd, halfWidth + 0.5f, new Color(1f, 0.85f, 0.12f), 11.5f, true);
+
+            var cps = new List<Vector3>();
+            const int cpCount = 12;
+            for (int i = 1; i <= cpCount; i++)
+            {
+                int idx = startIdx + (finishIdx - startIdx) * i / cpCount;
+                cps.Add(pts[Math.Clamp(idx, startIdx + 1, finishIdx)]);
+            }
+
+            return new BuiltTrack
+            {
+                Name = "Mount Akina Downhill",
+                StartPos = startPos,
+                StartForward = startFwd,
+                FinishPos = finishPos,
+                FinishForward = finishFwd,
+                HalfWidth = halfWidth,
+                Checkpoints = cps
+            };
+        }
+
+        private static BuiltTrack BuildArena(GameObject root)
+        {
+            Vector3 anchor = GetTrackAnchor();
+            const float half = 120f;
+            const float thickness = 4f;
+            int roadLayer = GetRoadLayer();
+
+            var floor = new GameObject("ArenaFloor_Seamless");
+            floor.layer = roadLayer;
+            if (!string.IsNullOrEmpty(_cachedRoadTag)) { try { floor.tag = _cachedRoadTag; } catch { } }
+            floor.transform.SetParent(root.transform, false);
+            floor.transform.position = anchor;
+            var bc = floor.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0f, -thickness * 0.5f, 0f);
+            bc.size = new Vector3(half * 2f, thickness, half * 2f);
+            if (_cachedRoadPhysMat != null) bc.sharedMaterial = _cachedRoadPhysMat;
+
+            var vis = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            vis.name = "ArenaFloor_Visual";
+            var vc = vis.GetComponent<Collider>();
+            if (vc != null) UnityEngine.Object.Destroy(vc);
+            vis.transform.SetParent(root.transform, false);
+            vis.transform.position = anchor + new Vector3(0f, -0.15f, 0f);
+            vis.transform.localScale = new Vector3(half * 2f, 0.3f, half * 2f);
+            var mr = vis.GetComponent<Renderer>();
+            if (mr != null) mr.sharedMaterial = MakeRoadMaterial(12f, 12f);
+
+            var wallMat = MakeWallMaterial(16f, 1f);
+            var neonA = MakeUnlitColor(new Color(0.08f, 0.92f, 1f));
+            var neonB = MakeUnlitColor(new Color(1f, 0.22f, 0.68f));
+            CreateSolidWallCube(root, "WallN", anchor + new Vector3(0f, 1.8f, half), Quaternion.identity, new Vector3(half * 2f, 3.6f, 2f), wallMat, roadLayer);
+            CreateSolidWallCube(root, "WallS", anchor + new Vector3(0f, 1.8f, -half), Quaternion.identity, new Vector3(half * 2f, 3.6f, 2f), wallMat, roadLayer);
+            CreateSolidWallCube(root, "WallE", anchor + new Vector3(half, 1.8f, 0f), Quaternion.identity, new Vector3(2f, 3.6f, half * 2f), wallMat, roadLayer);
+            CreateSolidWallCube(root, "WallW", anchor + new Vector3(-half, 1.8f, 0f), Quaternion.identity, new Vector3(2f, 3.6f, half * 2f), wallMat, roadLayer);
+
+            // 4 illuminated drift donut pillars
+            Vector3[] pillars = { new Vector3(-42f, 0f, -42f), new Vector3(42f, 0f, -42f), new Vector3(-42f, 0f, 42f), new Vector3(42f, 0f, 42f) };
+            for (int i = 0; i < pillars.Length; i++)
+            {
+                var pGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                pGo.name = $"DriftPillar_{i}";
+                pGo.layer = roadLayer;
+                pGo.transform.SetParent(root.transform, false);
+                pGo.transform.position = anchor + pillars[i] + Vector3.up * 5f;
+                pGo.transform.localScale = new Vector3(7f, 5f, 7f);
+                var pmr = pGo.GetComponent<Renderer>();
+                if (pmr != null) pmr.sharedMaterial = (i % 2 == 0) ? neonA : neonB;
+            }
+
+            // 2 smooth low-angle stunt launch ramps
+            Vector3[] rampPos = { new Vector3(0f, 0.9f, -15f), new Vector3(0f, 0.9f, 65f) };
+            for (int i = 0; i < rampPos.Length; i++)
+            {
+                CreateSolidWallCube(root, $"StuntRamp_{i}", anchor + rampPos[i], Quaternion.Euler(-11f, 0f, 0f), new Vector3(16f, 0.6f, 18f), wallMat, roadLayer);
+            }
+
+            Vector3 startPos = anchor + new Vector3(0f, 0f, -85f);
+            AddCheckeredStrip(root, startPos, Vector3.forward, 14f, 4.5f);
+            AddGantry(root, startPos, Vector3.forward, 15f, new Color(0.08f, 0.92f, 1f), 10f, true);
+
+            var cps = new List<Vector3>
+            {
+                anchor + new Vector3(-70f, 0f, -40f),
+                anchor + new Vector3(-70f, 0f, 40f),
+                anchor + new Vector3(0f, 0f, 80f),
+                anchor + new Vector3(70f, 0f, 40f),
+                anchor + new Vector3(70f, 0f, -40f),
+                startPos
+            };
+
+            return new BuiltTrack
+            {
+                Name = "Neon Drift Park & Stunt Arena",
+                StartPos = startPos,
+                StartForward = Vector3.forward,
+                FinishPos = startPos,
+                FinishForward = Vector3.forward,
+                HalfWidth = 14f,
                 Checkpoints = cps
             };
         }
@@ -458,8 +718,10 @@ namespace NightRunnersOnline.Game
             float railOffset = curbOuter + 0.55f;
 
             // 1. SINGLE welded continuous Mesh + MeshCollider for the entire drivable surface (zero seams!)
+            bool realRoad = _cachedRoadVisualMat != null && LocalCar.Alive(_cachedRoadVisualMat);
             var roadGo = CreateRibbonMeshObject(root, "Road_Seamless", pts, closed, -curbOuter - 0.5f, curbOuter + 0.5f, 0f, 0f,
-                roadMat, 18f, 1f, addCollider: true, roadLayer, _cachedRoadPhysMat, forceUpNormals: true);
+                roadMat, realRoad ? 12f : 18f, realRoad ? 2f : 1f, addCollider: true, roadLayer, _cachedRoadPhysMat, forceUpNormals: true);
+            if (!string.IsNullOrEmpty(_cachedRoadTag)) { try { roadGo.tag = _cachedRoadTag; } catch { } }
 
             // 2. Flat non-colliding painted curb ribbons (visual only so wheels NEVER jolt on curbs!)
             if (addCurbs)
@@ -882,7 +1144,20 @@ namespace NightRunnersOnline.Game
             return mat;
         }
 
-        private static Material MakeRoadMaterial(float sx, float sy) => MakeUnlitTextured(_asphaltTex, sx, sy);
+        private static Material MakeRoadMaterial(float sx, float sy)
+        {
+            if (_cachedRoadVisualMat != null && LocalCar.Alive(_cachedRoadVisualMat))
+            {
+                try
+                {
+                    var clone = new Material(_cachedRoadVisualMat);
+                    clone.mainTextureScale = new Vector2(sx, sy);
+                    return clone;
+                }
+                catch { }
+            }
+            return MakeUnlitTextured(_asphaltTex, sx, sy);
+        }
         private static Material MakeCurbMaterial(float sx, float sy) => MakeUnlitTextured(_curbTex, sx, sy);
         private static Material MakeWallMaterial(float sx, float sy) => MakeUnlitTextured(_wallTex, sx, sy);
     }

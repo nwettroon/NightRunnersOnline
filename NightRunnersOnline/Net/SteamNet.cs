@@ -22,6 +22,7 @@ namespace NightRunnersOnline.Net
         private bool _isHost;
         private bool _welcomed;
         private bool _migrating;
+        private bool _publishedPingLoc;
         private readonly Dictionary<string, ulong> _peers = new();
         private readonly HashSet<string> _authenticated = new();
         private readonly Dictionary<string, int> _peerRtts = new();
@@ -35,6 +36,7 @@ namespace NightRunnersOnline.Net
         private Callback<LobbyChatMsg_t> _msgCb;
         private Callback<P2PSessionRequest_t> _reqCb;
         private Callback<P2PSessionConnectFail_t> _failCb;
+        private Callback<GameLobbyJoinRequested_t> _joinReqCb;
         private CallResult<LobbyCreated_t> _createResult;
         private CallResult<LobbyEnter_t> _enterResult;
         private CallResult<LobbyMatchList_t> _listResult;
@@ -45,6 +47,7 @@ namespace NightRunnersOnline.Net
         private float _startAt;
         private float _helloTimer;
         private byte _pingSeq;
+        private byte[] _recvBuf = new byte[4096];
 
         public static void Init()
         {
@@ -56,6 +59,7 @@ namespace NightRunnersOnline.Net
                 Instance = new SteamNet();
                 Session.MySteamId = SteamUser.GetSteamID().m_SteamID.ToString();
                 Session.MyGuid = Session.MySteamId;
+                try { SteamNetworkingUtils.InitRelayNetworkAccess(); } catch { }
                 Instance.Hook();
                 Session.Log.LogInfo("تم تفعيل الربط عبر ستيم");
             }
@@ -71,6 +75,26 @@ namespace NightRunnersOnline.Net
             });
             _chatCb = Callback<LobbyChatUpdate_t>.Create(OnChatUpdate);
             _msgCb = Callback<LobbyChatMsg_t>.Create(OnChatMsg);
+            _joinReqCb = Callback<GameLobbyJoinRequested_t>.Create(OnGameLobbyJoinRequested);
+        }
+
+        private void OnGameLobbyJoinRequested(GameLobbyJoinRequested_t req)
+        {
+            ulong lobbyId = req.m_steamIDLobby.m_SteamID;
+            if (lobbyId == 0) return;
+            Session.Log?.LogInfo($"Steam overlay invite accepted: lobby {lobbyId}");
+            Join(lobbyId.ToString(), "");
+        }
+
+        public void OpenInviteOverlay()
+        {
+            if (_lobby == 0) return;
+            try
+            {
+                SteamFriends.ActivateGameOverlayInviteDialog(new CSteamID(_lobby));
+                Session.Say("Opening Steam friends invite...", 2.5f);
+            }
+            catch (Exception e) { Session.Log?.LogWarning("Steam invite overlay: " + e.Message); }
         }
 
         private bool IsLobbyMember(ulong steamId)
@@ -108,6 +132,7 @@ namespace NightRunnersOnline.Net
             _host = SteamUser.GetSteamID().m_SteamID;
             _welcomed = true;
             _migrating = false;
+            _publishedPingLoc = false;
             _authenticated.Clear();
             _authenticated.Add(Session.MyGuid);
             Session.Password = password ?? "";
@@ -156,6 +181,26 @@ namespace NightRunnersOnline.Net
             // Do NOT expose plaintext password in Steam lobby metadata!
             SteamMatchmaking.SetLobbyData(id, "has_pw", Session.Password.Length > 0 ? "1" : "0");
             SteamMatchmaking.SetLobbyType(id, Session.IsPublic ? ELobbyType.k_ELobbyTypePublic : ELobbyType.k_ELobbyTypeFriendsOnly);
+            PublishPingLocation(lobbyId);
+        }
+
+        private void PublishPingLocation(ulong lobbyId)
+        {
+            if (lobbyId == 0 || !_isHost) return;
+            try
+            {
+                float age = SteamNetworkingUtils.GetLocalPingLocation(out SteamNetworkPingLocation_t loc);
+                if (age >= 0f)
+                {
+                    SteamNetworkingUtils.ConvertPingLocationToString(ref loc, out string locStr, 1024);
+                    if (!string.IsNullOrEmpty(locStr))
+                    {
+                        SteamMatchmaking.SetLobbyData(new CSteamID(lobbyId), "ping_loc", locStr);
+                        _publishedPingLoc = true;
+                    }
+                }
+            }
+            catch { }
         }
 
         public void SetPublic(bool isPublic)
@@ -292,13 +337,14 @@ namespace NightRunnersOnline.Net
             _isHost = false;
             _welcomed = false;
             _migrating = false;
+            _publishedPingLoc = false;
         }
 
         // ---------------- send ----------------
 
-        private byte[] BuildPacket(Op op, Action<BinaryWriter> write, string to = null, uint msgId = 0)
+        private byte[] BuildPacket(Op op, Action<BinaryWriter> write, string to = null, uint msgId = 0, int maxBytes = 1200)
         {
-            using var ms = new MemoryStream(1200);
+            using var ms = new MemoryStream(Math.Min(maxBytes, 4096));
             using (var w = new BinaryWriter(ms))
             {
                 w.Write((byte)op);
@@ -308,7 +354,7 @@ namespace NightRunnersOnline.Net
                 write?.Invoke(w);
             }
             byte[] data = ms.ToArray();
-            return data.Length > 1200 ? null : data;
+            return data.Length > maxBytes ? null : data;
         }
 
         /// <summary>Low-rate reliable control packets (deduplicated across P2P + LobbyChatMsg).</summary>
@@ -317,7 +363,8 @@ namespace NightRunnersOnline.Net
             if (_lobby == 0) return;
             uint msgId = ++_controlSeq;
             if (msgId == 0) msgId = ++_controlSeq;
-            byte[] data = BuildPacket(op, write, to, msgId);
+            int maxBytes = useLobbyChat ? 1200 : 4096;
+            byte[] data = BuildPacket(op, write, to, msgId, maxBytes);
             if (data == null) return;
 
             if (useLobbyChat)
@@ -418,9 +465,46 @@ namespace NightRunnersOnline.Net
             }, to, useLobbyChat: false);
         }
 
+        public void SendLiveryChunk(uint liveryHash, ushort chunkIdx, ushort totalChunks, byte[] chunk, int offset, int count, string to = null)
+        {
+            SendControl(Op.CarLiveryChunk, w =>
+            {
+                w.Write(Session.MyGuid);
+                w.Write(liveryHash);
+                w.Write(chunkIdx);
+                w.Write(totalChunks);
+                w.Write((ushort)count);
+                if (count > 0) w.Write(chunk, offset, count);
+            }, to, useLobbyChat: false);
+        }
+
         public void SendWeather(byte mode)
         {
             SendControl(Op.Weather, w => w.Write(mode), null, useLobbyChat: true);
+        }
+
+        public void SendTraffic(byte[] payload)
+        {
+            if (payload == null || payload.Length == 0) return;
+            SendFast(Op.TrafficSync, w =>
+            {
+                w.Write((ushort)payload.Length);
+                w.Write(payload, 0, payload.Length);
+            });
+        }
+
+        public void SendFeature(FeatureOp subOp, byte[] payload, string to = null, bool reliable = true)
+        {
+            payload ??= Array.Empty<byte>();
+            void Write(BinaryWriter w)
+            {
+                w.Write((byte)subOp);
+                w.Write(Session.MyGuid);
+                w.Write((ushort)payload.Length);
+                if (payload.Length > 0) w.Write(payload, 0, payload.Length);
+            }
+            if (reliable) SendControl(Op.FeatureMsg, Write, to, useLobbyChat: payload.Length <= 900 && subOp != FeatureOp.CarSaveChunk);
+            else SendFast(Op.FeatureMsg, Write, to);
         }
 
         public void SendDonate(string to, int amount)
@@ -526,12 +610,13 @@ namespace NightRunnersOnline.Net
 
         private void ReadPackets()
         {
-            byte[] buffer = new byte[1400];
-            while (SteamNetworking.IsP2PPacketAvailable(out uint size, 0))
+            int processed = 0;
+            while (processed < 128 && SteamNetworking.IsP2PPacketAvailable(out uint size, 0))
             {
-                if (size > buffer.Length) buffer = new byte[size];
-                if (!SteamNetworking.ReadP2PPacket(buffer, (uint)buffer.Length, out uint read, out CSteamID from, 0)) break;
-                HandlePacket(buffer, read, from.m_SteamID);
+                processed++;
+                if (size > _recvBuf.Length) _recvBuf = new byte[size];
+                if (!SteamNetworking.ReadP2PPacket(_recvBuf, (uint)_recvBuf.Length, out uint read, out CSteamID from, 0)) break;
+                HandlePacket(_recvBuf, read, from.m_SteamID);
             }
         }
 
@@ -651,6 +736,17 @@ namespace NightRunnersOnline.Net
                         NetEvents.AppearanceReceived?.Invoke(guid, payload);
                         break;
                     }
+                    case Op.CarLiveryChunk:
+                    {
+                        string guid = r.ReadString();
+                        uint hash = r.ReadUInt32();
+                        ushort idx = r.ReadUInt16();
+                        ushort total = r.ReadUInt16();
+                        int len = r.ReadUInt16();
+                        byte[] chunk = len > 0 ? r.ReadBytes(len) : Array.Empty<byte>();
+                        NetEvents.LiveryChunkReceived?.Invoke(guid, hash, idx, total, chunk);
+                        break;
+                    }
                     case Op.Donate:
                     {
                         string guid = r.ReadString();
@@ -661,6 +757,22 @@ namespace NightRunnersOnline.Net
                     case Op.Weather:
                         NetEvents.WeatherReceived?.Invoke(r.ReadByte());
                         break;
+                    case Op.TrafficSync:
+                    {
+                        int len = r.ReadUInt16();
+                        byte[] payload = len > 0 ? r.ReadBytes(len) : Array.Empty<byte>();
+                        NetEvents.TrafficReceived?.Invoke(payload);
+                        break;
+                    }
+                    case Op.FeatureMsg:
+                    {
+                        var subOp = (FeatureOp)r.ReadByte();
+                        string guid = r.ReadString();
+                        int len = r.ReadUInt16();
+                        byte[] payload = len > 0 ? r.ReadBytes(len) : Array.Empty<byte>();
+                        NetEvents.FeatureReceived?.Invoke(subOp, guid, payload);
+                        break;
+                    }
                     case Op.RaceInvite:
                     case Op.RaceAccept:
                     case Op.RaceDecline:
@@ -786,12 +898,25 @@ namespace NightRunnersOnline.Net
                 if (lobby.m_SteamID == _lobby) continue;
                 string mod = SteamMatchmaking.GetLobbyData(lobby, ModTagKey);
                 if (mod != ModTagValue) continue;
+                int estPing = -1;
+                try
+                {
+                    string locStr = SteamMatchmaking.GetLobbyData(lobby, "ping_loc");
+                    if (!string.IsNullOrEmpty(locStr) &&
+                        SteamNetworkingUtils.ParsePingLocationString(locStr, out SteamNetworkPingLocation_t remoteLoc))
+                    {
+                        int ms = SteamNetworkingUtils.EstimatePingTimeFromLocalHost(ref remoteLoc);
+                        if (ms >= 0 && ms < 2000) estPing = ms;
+                    }
+                }
+                catch { }
                 Discovery.Steam.Add(new ListedServer
                 {
                     Code = lobby.m_SteamID.ToString(),
                     Name = SteamMatchmaking.GetLobbyData(lobby, "name") ?? "Server",
                     Players = SteamMatchmaking.GetNumLobbyMembers(lobby),
-                    HasPassword = SteamMatchmaking.GetLobbyData(lobby, "has_pw") == "1"
+                    HasPassword = SteamMatchmaking.GetLobbyData(lobby, "has_pw") == "1",
+                    Ping = estPing
                 });
             }
         }
@@ -810,6 +935,7 @@ namespace NightRunnersOnline.Net
         private void SyncMembers()
         {
             if (_lobby == 0) return;
+            if (_isHost && !_publishedPingLoc) PublishPingLocation(_lobby);
             var lobbyId = new CSteamID(_lobby);
             ulong myId = SteamUser.GetSteamID().m_SteamID;
 

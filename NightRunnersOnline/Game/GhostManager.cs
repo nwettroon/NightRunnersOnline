@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using NightRunnersOnline.Core;
 using NightRunnersOnline.Net;
 using UnityEngine;
@@ -18,7 +19,27 @@ namespace NightRunnersOnline.Game
         private readonly Dictionary<string, GameObject> _templates = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, GameObject> _customBuilt = new(); // playerGuid -> built custom car
         private readonly Dictionary<string, CarAppearance> _appearances = new();
+        private readonly Dictionary<uint, Texture2D> _liveryCache = new();
+        private readonly Dictionary<string, LiveryAssembly> _liveryBuffers = new();
+        private readonly Dictionary<string, CarSaveBlob> _carSaves = new();
+        private readonly Dictionary<string, CarSaveAssembly> _carSaveBuffers = new();
         private readonly HashSet<string> _failed = new(StringComparer.OrdinalIgnoreCase);
+
+        private class LiveryAssembly
+        {
+            public uint Hash;
+            public ushort TotalChunks;
+            public int Received;
+            public byte[][] Chunks;
+        }
+
+        private class CarSaveAssembly
+        {
+            public uint Hash;
+            public ushort TotalChunks;
+            public int Received;
+            public byte[][] Chunks;
+        }
         private readonly HashSet<string> _failedCustom = new(StringComparer.OrdinalIgnoreCase);
         private readonly Queue<SpawnJob> _spawnQueue = new();
         private readonly HashSet<string> _queuedKeys = new(StringComparer.OrdinalIgnoreCase);
@@ -29,23 +50,33 @@ namespace NightRunnersOnline.Game
         private IntPtr _lastBuiltPtr = IntPtr.Zero;
         private GameObject _spawnAnchor;
         private GameObject _owHolder;
+        private List<string> _activeInjectedKeys;
+        private GodConstant.OwnedCar_SaveElement _activeOwnedElem;
+        private int _savedParentSaveId = -1;
+        private int _savedGodSaveId = -1;
+        private RCC_CarControllerV3 _savedPlayerCar;
+        private RCC_CarControllerV3 _savedActiveVehicle;
+        private bool _hasOwnedBackup;
         private PhysicMaterial _bodyPhysMat;
         private Texture2D _smokeTex;
         private Material _smokeMat;
+        private AudioClip _cachedSkidClip;
 
         private enum JobStage
         {
             None,
             LoadingAssets,
-            SpawningCar
+            SpawningCar,
+            SpawningOwnedCar
         }
 
         private class SpawnJob
         {
-            public string CacheKey;      // model name OR "p:{guid}:{partsHash}"
+            public string CacheKey;      // model name OR "p:{guid}:{partsHash}" OR "save:{guid}:{hash}"
             public string PlayerGuid;    // non-null when building a player's customized car
             public string ModelKey;
             public CarAppearance Appearance;
+            public CarSaveBlob SaveBlob;
             public JobStage Stage;
             public car_carOrigin Origin;
             public car_carOrigin.ModelType ModelType;
@@ -69,26 +100,174 @@ namespace NightRunnersOnline.Game
             var app = CarAppearance.Deserialize(payload);
             if (app == null) return;
             _appearances[guid] = app;
-            Session.Log?.LogInfo($"Car appearance received from {guid}: {app.ModelName} ext={app.ExtSaveParts.Count}(full={app.HasCompleteExtScan}) whl={app.WhlSaveParts.Count}(full={app.HasCompleteWhlScan}) paint={app.MainPaint.ShortKey()}");
+            Session.Log?.LogInfo(
+                $"Car appearance v4 from {guid}: {app.ModelName} ext={app.ExtSaveParts.Count} whl={app.WhlSaveParts.Count} " +
+                $"int={app.IntSaveParts.Count} eng={app.EngSaveParts.Count} sub={app.SubParts.Count} liv={app.LiveryHash:X8} paint={app.MainPaint.ShortKey()}");
 
-            // Update existing ghost paint/neon/removed parts immediately if already spawned
+            Texture2D liv = (app.LiveryHash != 0 && _liveryCache.TryGetValue(app.LiveryHash, out var cachedLiv)) ? cachedLiv : null;
+
+            // Update existing ghost paint/neon/tint/calipers/plate/subparts/livery immediately if already spawned
             if (_ghosts.TryGetValue(guid, out var ghost) && ghost.Root != null)
             {
-                CarAppearance.ApplyPaintAndNeon(ghost.Root, app);
-                string partsHash = app.PartsHash();
-                if (ghost.PartsHash == partsHash)
+                if (ghost.SaveHash != 0)
                 {
-                    ghost.FullAppearanceHash = app.FullHash();
+                    if (liv != null) CarAppearance.ApplyLiveryOnly(ghost.Root, liv);
                 }
                 else
                 {
-                    QueueCustomBuild(guid, app);
+                    CarAppearance.ApplyPaintAndNeon(ghost.Root, app, liv);
+                    string partsHash = app.PartsHash();
+                    if (ghost.PartsHash == partsHash)
+                    {
+                        ghost.FullAppearanceHash = app.FullHash();
+                    }
+                    else
+                    {
+                        QueueCustomBuild(guid, app);
+                    }
                 }
             }
-            else
+            else if (!_carSaves.ContainsKey(guid))
             {
                 QueueCustomBuild(guid, app);
             }
+        }
+
+        public void OnLiveryChunk(string guid, uint hash, ushort idx, ushort total, byte[] chunk)
+        {
+            if (hash == 0 || total == 0 || total > 512 || idx >= total || chunk == null) return;
+            if (_liveryCache.TryGetValue(hash, out var already) && LocalCar.Alive(already))
+            {
+                ApplyLiveryToPlayer(guid, hash, already);
+                return;
+            }
+
+            string key = $"{guid}:{hash:X8}";
+            if (!_liveryBuffers.TryGetValue(key, out var asm) || asm.TotalChunks != total)
+            {
+                asm = new LiveryAssembly { Hash = hash, TotalChunks = total, Chunks = new byte[total][] };
+                _liveryBuffers[key] = asm;
+            }
+            if (asm.Chunks[idx] != null) return;
+            asm.Chunks[idx] = chunk;
+            asm.Received++;
+            if (asm.Received < asm.TotalChunks) return;
+
+            _liveryBuffers.Remove(key);
+            try
+            {
+                int totalLen = 0;
+                for (int i = 0; i < asm.TotalChunks; i++) totalLen += asm.Chunks[i]?.Length ?? 0;
+                if (totalLen <= 0 || totalLen > 450 * 1024) return;
+                byte[] full = new byte[totalLen];
+                int pos = 0;
+                for (int i = 0; i < asm.TotalChunks; i++)
+                {
+                    var part = asm.Chunks[i];
+                    if (part == null || part.Length == 0) continue;
+                    Buffer.BlockCopy(part, 0, full, pos, part.Length);
+                    pos += part.Length;
+                }
+
+                var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+                tex.name = $"NRP_Livery_{hash:X8}";
+                if (ImageConversion.LoadImage(tex, new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>(full)))
+                {
+                    UnityEngine.Object.DontDestroyOnLoad(tex);
+                    _liveryCache[hash] = tex;
+                    Session.Log?.LogInfo($"Livery received & decoded from {guid}: hash={hash:X8} ({totalLen} bytes, {tex.width}x{tex.height})");
+                    ApplyLiveryToPlayer(guid, hash, tex);
+                }
+                else
+                {
+                    UnityEngine.Object.Destroy(tex);
+                }
+            }
+            catch (Exception e) { Session.Log?.LogWarning("OnLiveryChunk decode: " + e.Message); }
+        }
+
+        public void OnCarSaveChunk(string guid, byte[] payload)
+        {
+            if (string.IsNullOrEmpty(guid) || payload == null || payload.Length < 10) return;
+            try
+            {
+                using var ms = new MemoryStream(payload);
+                using var r = new BinaryReader(ms);
+                uint hash = r.ReadUInt32();
+                ushort idx = r.ReadUInt16();
+                ushort total = r.ReadUInt16();
+                ushort count = r.ReadUInt16();
+                if (hash == 0 || total == 0 || total > 256 || idx >= total || count > 2048 || payload.Length < 10 + count)
+                    return;
+
+                string bufKey = $"{guid}:{hash:X8}";
+                if (!_carSaveBuffers.TryGetValue(bufKey, out var asm) || asm.TotalChunks != total)
+                {
+                    asm = new CarSaveAssembly { Hash = hash, TotalChunks = total, Chunks = new byte[total][] };
+                    _carSaveBuffers[bufKey] = asm;
+                }
+                if (asm.Chunks[idx] != null) return;
+                asm.Chunks[idx] = r.ReadBytes(count);
+                asm.Received++;
+                if (asm.Received < asm.TotalChunks) return;
+
+                _carSaveBuffers.Remove(bufKey);
+                int totalLen = 0;
+                for (int i = 0; i < asm.TotalChunks; i++) totalLen += asm.Chunks[i]?.Length ?? 0;
+                if (totalLen <= 0 || totalLen > 120 * 1024) return;
+                byte[] full = new byte[totalLen];
+                int pos = 0;
+                for (int i = 0; i < asm.TotalChunks; i++)
+                {
+                    var part = asm.Chunks[i];
+                    if (part == null || part.Length == 0) continue;
+                    Buffer.BlockCopy(part, 0, full, pos, part.Length);
+                    pos += part.Length;
+                }
+
+                var blob = CarSaveSync.DeserializeBlob(full);
+                if (blob == null) return;
+                blob.Hash = hash;
+                _carSaves[guid] = blob;
+                Session.Log?.LogInfo($"CarSave received from {guid}: hash={hash:X8} model={blob.ModelType} keys={blob.Entries.Count} gz={totalLen}B");
+                QueueSaveBuild(guid, blob);
+            }
+            catch (Exception e) { Session.Log?.LogWarning("OnCarSaveChunk: " + e.Message); }
+        }
+
+        private void QueueSaveBuild(string guid, CarSaveBlob blob)
+        {
+            if (blob == null || blob.Hash == 0) return;
+            string jobKey = $"save:{guid}:{blob.Hash:X8}";
+            if (_failedCustom.Contains(jobKey)) return;
+            if (_customBuilt.TryGetValue(jobKey, out var existing) && LocalCar.Alive(existing)) return;
+            if (!_queuedKeys.Add(jobKey)) return;
+            _spawnQueue.Enqueue(new SpawnJob
+            {
+                CacheKey = jobKey,
+                PlayerGuid = guid,
+                ModelKey = ((car_carOrigin.ModelType)blob.ModelType).ToString(),
+                SaveBlob = blob
+            });
+        }
+
+        private void ApplyLiveryToPlayer(string guid, uint hash, Texture2D tex)
+        {
+            if (!_appearances.TryGetValue(guid, out var app) || app == null || app.LiveryHash != hash) return;
+            if (_ghosts.TryGetValue(guid, out var ghost) && LocalCar.Alive(ghost.Root))
+            {
+                if (ghost.SaveHash != 0) CarAppearance.ApplyLiveryOnly(ghost.Root, tex);
+                else CarAppearance.ApplyPaintAndNeon(ghost.Root, app, tex);
+            }
+            if (_carSaves.TryGetValue(guid, out var sb) && sb != null)
+            {
+                string sk = $"save:{guid}:{sb.Hash:X8}";
+                if (_customBuilt.TryGetValue(sk, out var savedGo) && LocalCar.Alive(savedGo))
+                    CarAppearance.ApplyLiveryOnly(savedGo, tex);
+            }
+            string jobKey = $"p:{guid}:{app.PartsHash()}";
+            if (_customBuilt.TryGetValue(jobKey, out var built) && LocalCar.Alive(built))
+                CarAppearance.ApplyPaintAndNeon(built, app, tex);
         }
 
         private void QueueCustomBuild(string guid, CarAppearance app)
@@ -110,7 +289,11 @@ namespace NightRunnersOnline.Game
 
         public void Spawn(string guid, string name, string carName = null)
         {
-            if (_ghosts.ContainsKey(guid)) return;
+            if (_ghosts.TryGetValue(guid, out var existing))
+            {
+                if (LocalCar.Alive(existing?.Root)) return;
+                _ghosts.Remove(guid);
+            }
             var local = LocalCar.Car;
             if (!LocalCar.Alive(local)) return;
 
@@ -120,9 +303,27 @@ namespace NightRunnersOnline.Game
             GameObject source = null;
             string actualSource = null;
             string actualPartsHash = null;
+            uint actualSaveHash = 0;
 
-            // 1. Prefer player's exact customized car (body mods + paint + rims + neon!)
-            if (app != null)
+            // 0. HIGHEST PRIORITY: 1:1 exact ES3 car save clone built by CarParent.OwnedCarSpawn!
+            if (_carSaves.TryGetValue(guid, out var saveBlob) && saveBlob != null)
+            {
+                string saveKey = $"save:{guid}:{saveBlob.Hash:X8}";
+                if (_customBuilt.TryGetValue(saveKey, out var savedGo) && LocalCar.Alive(savedGo))
+                {
+                    source = savedGo;
+                    actualSource = resolvedKey;
+                    actualSaveHash = saveBlob.Hash;
+                    actualPartsHash = $"save:{saveBlob.Hash:X8}";
+                }
+                else
+                {
+                    QueueSaveBuild(guid, saveBlob);
+                }
+            }
+
+            // 1. Prefer player's customized car via ShopCarSpawn while OwnedCarSpawn builds (or as fallback)
+            if (source == null && app != null)
             {
                 string jobKey = $"p:{guid}:{app.PartsHash()}";
                 if (_customBuilt.TryGetValue(jobKey, out var customGo) && LocalCar.Alive(customGo))
@@ -131,7 +332,7 @@ namespace NightRunnersOnline.Game
                     actualSource = resolvedKey;
                     actualPartsHash = app.PartsHash();
                 }
-                else
+                else if (actualSaveHash == 0 && (!_carSaves.ContainsKey(guid) || _failedCustom.Contains($"save:{guid}:{_carSaves[guid].Hash:X8}")))
                 {
                     QueueCustomBuild(guid, app);
                 }
@@ -164,6 +365,7 @@ namespace NightRunnersOnline.Game
                 Root = clone,
                 Source = actualSource,
                 PartsHash = actualPartsHash,
+                SaveHash = actualSaveHash,
                 FullAppearanceHash = app?.FullHash(),
                 FailedSource = (resolvedKey != null && _failed.Contains(resolvedKey)) ? resolvedKey : null,
                 LastPacket = Time.realtimeSinceStartup,
@@ -171,7 +373,18 @@ namespace NightRunnersOnline.Game
             };
 
             StripAndSetupGhost(clone, ghost, guid, name);
-            if (app != null) CarAppearance.ApplyPaintAndNeon(clone, app);
+            if (app != null)
+            {
+                Texture2D liv = (app.LiveryHash != 0 && _liveryCache.TryGetValue(app.LiveryHash, out var cachedLiv)) ? cachedLiv : null;
+                if (actualSaveHash != 0)
+                {
+                    if (liv != null) CarAppearance.ApplyLiveryOnly(clone, liv);
+                }
+                else
+                {
+                    CarAppearance.ApplyPaintAndNeon(clone, app, liv);
+                }
+            }
 
             ghost.TargetPosition = LocalCar.ToNetworkPos(clone.transform.position);
             ghost.TargetRotation = clone.transform.rotation;
@@ -194,8 +407,19 @@ namespace NightRunnersOnline.Game
             }
             catch { }
             ghost.Blend = 1f;
+            ghost.RenderNetPos = ghost.TargetPosition;
+            ghost.RenderRot = ghost.TargetRotation;
+            ghost.RenderInit = true;
+            ghost.Snapshots.Clear();
+            ghost.Snapshots.Add(new GhostCar.StateSnap
+            {
+                Time = Time.realtimeSinceStartup,
+                Pos = ghost.TargetPosition,
+                Rot = ghost.TargetRotation,
+                Vel = ghost.Velocity
+            });
             _ghosts[guid] = ghost;
-            Session.Log.LogInfo($"Spawned {name} (model={ghost.Source ?? "fallback"}, custom={actualPartsHash != null}, total {_ghosts.Count})");
+            Session.Log.LogInfo($"Spawned {name} (model={ghost.Source ?? "fallback"}, ownedSave={actualSaveHash != 0}, custom={actualPartsHash != null}, total {_ghosts.Count})");
 
             RestoreActivePlayerVehicle();
         }
@@ -215,6 +439,9 @@ namespace NightRunnersOnline.Game
                 // Disable all original wheel/mesh/trigger colliders (we add one clean solid chassis collider below!)
                 foreach (var col in clone.GetComponentsInChildren<Collider>(true)) col.enabled = false;
 
+                // Disable LOD culling & dynamic occlusion culling so remote cars NEVER blink out at high speed or distance!
+                DisableCullingOnGhost(clone);
+
                 // Collect headlights, pop-up joints, and brake light meshes so remote lights sync 1:1!
                 try
                 {
@@ -228,15 +455,43 @@ namespace NightRunnersOnline.Game
                             string ln = (lt.gameObject.name ?? "").ToLowerInvariant();
                             Vector3 lp = clone.transform.InverseTransformPoint(lt.transform.position);
                             bool isFront = lp.z > 0.2f || ln.Contains("head") || ln.Contains("low") || ln.Contains("high") || ln.Contains("beam") || ln.Contains("fog");
-                            if (isFront && !ln.Contains("neon") && !ln.Contains("under"))
+                            if (isFront && !ln.Contains("neon") && !ln.Contains("under") && !ln.Contains("flare") && !ln.Contains("corona") && !ln.Contains("halo"))
                             {
                                 lt.enabled = false;
+                                lt.intensity = Mathf.Min(lt.intensity, 2.2f);
+                                lt.range = Mathf.Min(lt.range, 32f);
+                                lt.shadows = LightShadows.None;
                                 ghost.HeadLights.Add(lt);
                             }
                         }
                     }
 
+                    // Kill oversized additive billboard LensFlares / coronas / halos on remote cars!
+                    try
+                    {
+                        var lensFlares = clone.GetComponentsInChildren<LensFlare>(true);
+                        if (lensFlares != null)
+                        {
+                            for (int i = 0; i < lensFlares.Length; i++)
+                                if (lensFlares[i] != null) lensFlares[i].enabled = false;
+                        }
+                        var allTrs = clone.GetComponentsInChildren<Transform>(true);
+                        if (allTrs != null)
+                        {
+                            for (int i = 0; i < allTrs.Length; i++)
+                            {
+                                var tr = allTrs[i];
+                                if (tr == null || tr.gameObject == null) continue;
+                                string tn = (tr.gameObject.name ?? "").ToLowerInvariant();
+                                if (tn.Contains("flare") || tn.Contains("corona") || tn.Contains("halo"))
+                                    tr.gameObject.SetActive(false);
+                            }
+                        }
+                    }
+                    catch { }
+
                     var custom = clone.GetComponent<CarLocalCustom>();
+                    ghost.CachedCustom = custom;
                     if (custom != null)
                     {
                         ghost.HasPopUps = custom.car_hasPopUps;
@@ -257,14 +512,15 @@ namespace NightRunnersOnline.Game
                             if (p.headlightMesh != null)
                                 for (int j = 0; j < p.headlightMesh.Count; j++)
                                     if (p.headlightMesh[j] != null) ghost.HeadLightMeshes.Add(p.headlightMesh[j].gameObject);
+                            // NEVER toggle headlightFlares / brakeFlares — they render as giant blinding white pillars on remote cars!
                             if (p.headlightFlares != null)
                                 for (int j = 0; j < p.headlightFlares.Count; j++)
-                                    if (p.headlightFlares[j] != null) ghost.HeadLightMeshes.Add(p.headlightFlares[j].gameObject);
+                                    if (p.headlightFlares[j] != null) p.headlightFlares[j].gameObject.SetActive(false);
                             if (p.runningMesh != null) ghost.HeadLightMeshes.Add(p.runningMesh);
                             if (p.brakeMesh != null) ghost.BrakeLightMeshes.Add(p.brakeMesh);
                             if (p.brakeFlares != null)
                                 for (int j = 0; j < p.brakeFlares.Count; j++)
-                                    if (p.brakeFlares[j] != null) ghost.BrakeLightMeshes.Add(p.brakeFlares[j].gameObject);
+                                    if (p.brakeFlares[j] != null) p.brakeFlares[j].gameObject.SetActive(false);
                         }
                     }
                     foreach (var go in ghost.HeadLightMeshes) if (go != null) go.SetActive(false);
@@ -290,14 +546,72 @@ namespace NightRunnersOnline.Game
                     ghost.RearRight = rcc.RearRightWheelTransform;
                 }
 
-                // Remote rear tire drift/burnout smoke emitters
+                // Real per-car RealisticEngineSound (zero synthetic hum!) + 3D tire drift/skid screech audio
+                _appearances.TryGetValue(guid, out var appForAudio);
+                ghost.EngineSound = SetupEngineAudio(clone, appForAudio);
+                if (ghost.EngineSound != null)
+                {
+                    try { ghost.EngineAudioSources = ghost.EngineSound.GetComponentsInChildren<AudioSource>(true); } catch { }
+                }
+                ghost.LastEngineAudible = true;
+                ghost.SkidAudio = CreateSkidAudio(clone);
+
+                // Remote rear tire drift/burnout smoke + idle/rev exhaust smoke + local-space exact-tip boost flames!
                 ghost.SmokeRL = CreateWheelSmoke(clone, "NRP_SmokeRL");
                 ghost.SmokeRR = CreateWheelSmoke(clone, "NRP_SmokeRR");
+                var tips = SecretBoost.FindExhaustTipsLocal(clone);
+                ghost.ExhaustTipsLocal.Clear();
+                ghost.ExhaustTipsLocal.AddRange(tips);
+                ghost.ExhaustLocalPos = tips[0];
+                ghost.ExhaustSmoke = CreateExhaustSmoke(clone, ghost.ExhaustLocalPos);
+                ghost.BoostFlames.Clear();
+                for (int i = 0; i < tips.Count; i++)
+                {
+                    var fps = SecretBoost.CreateFlameParticleSystem(clone, tips[i], $"NRP_GhostBoostFlame_{i}");
+                    if (fps != null) ghost.BoostFlames.Add(fps);
+                }
+                ghost.BoostFlame = ghost.BoostFlames.Count > 0 ? ghost.BoostFlames[0] : null;
+
+                // 3D spatial JDM horn + compact amber turn-signal lights
+                try
+                {
+                    var hGo = new GameObject("NRP_GhostHorn");
+                    hGo.transform.SetParent(clone.transform, false);
+                    ghost.HornAudio = hGo.AddComponent<AudioSource>();
+                    ghost.HornAudio.spatialBlend = 1.0f;
+                    ghost.HornAudio.minDistance = 6f;
+                    ghost.HornAudio.maxDistance = 85f;
+                    ghost.HornAudio.playOnAwake = false;
+
+                    var lSigGo = new GameObject("NRP_SigL");
+                    lSigGo.transform.SetParent(clone.transform, false);
+                    lSigGo.transform.localPosition = new Vector3(-0.88f, 0.62f, 1.95f);
+                    ghost.SignalLeft = lSigGo.AddComponent<Light>();
+                    ghost.SignalLeft.type = LightType.Point;
+                    ghost.SignalLeft.color = new Color(1f, 0.58f, 0.05f);
+                    ghost.SignalLeft.range = 4.5f;
+                    ghost.SignalLeft.intensity = 2.6f;
+                    ghost.SignalLeft.shadows = LightShadows.None;
+                    ghost.SignalLeft.enabled = false;
+
+                    var rSigGo = new GameObject("NRP_SigR");
+                    rSigGo.transform.SetParent(clone.transform, false);
+                    rSigGo.transform.localPosition = new Vector3(0.88f, 0.62f, 1.95f);
+                    ghost.SignalRight = rSigGo.AddComponent<Light>();
+                    ghost.SignalRight.type = LightType.Point;
+                    ghost.SignalRight.color = new Color(1f, 0.58f, 0.05f);
+                    ghost.SignalRight.range = 4.5f;
+                    ghost.SignalRight.intensity = 2.6f;
+                    ghost.SignalRight.shadows = LightShadows.None;
+                    ghost.SignalRight.enabled = false;
+                }
+                catch { }
 
                 ghost.Plate = AddNameplate(name, clone.transform);
                 if (ghost.Plate != null)
                 {
                     ghost.Plate.color = MapRadar.ColorFor(guid);
+                    ghost.PlateTransform = ghost.Plate.transform;
                     ghost.PlateRenderer = ghost.Plate.GetComponent<MeshRenderer>();
                 }
             }
@@ -380,66 +694,247 @@ namespace NightRunnersOnline.Game
             }
         }
 
+        private void EnsureSmokeMat()
+        {
+            if (_smokeTex == null)
+            {
+                const int s = 64;
+                var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+                for (int y = 0; y < s; y++)
+                {
+                    for (int x = 0; x < s; x++)
+                    {
+                        float dx = (x / (float)(s - 1)) * 2f - 1f;
+                        float dy = (y / (float)(s - 1)) * 2f - 1f;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy);
+                        float a = Mathf.Clamp01(1f - d);
+                        a = a * a;
+                        tex.SetPixel(x, y, new Color(0.92f, 0.93f, 0.96f, a));
+                    }
+                }
+                tex.Apply();
+                _smokeTex = tex;
+            }
+            if (_smokeMat == null)
+            {
+                var shader = Shader.Find("Particles/Alpha Blended")
+                          ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended")
+                          ?? Shader.Find("Sprites/Default");
+                _smokeMat = new Material(shader);
+                _smokeMat.mainTexture = _smokeTex;
+                _smokeMat.color = new Color(0.92f, 0.94f, 0.97f, 0.60f);
+            }
+        }
+
+        private static RealisticEngineSound SetupEngineAudio(GameObject clone, CarAppearance app)
+        {
+            if (clone == null) return null;
+            try
+            {
+                RealisticEngineSound res = null;
+                var custom = clone.GetComponent<CarLocalCustom>();
+                if (custom != null && LocalCar.Alive(custom.MainEngineSounds))
+                    res = custom.MainEngineSounds;
+                if (res == null)
+                    res = clone.GetComponentInChildren<RealisticEngineSound>(true);
+
+                // If ShopCarSpawn didn't attach RealisticEngineSound, instantiate the car's exact CarEngine.engineSound prefab!
+                if (res == null && app != null && !string.IsNullOrEmpty(app.ModelName))
+                {
+                    try
+                    {
+                        var origin = CarCatalog.FindOrigin(app.ModelName);
+                        RealisticEngineSound srcPrefab = null;
+                        if (origin?.carOrigin_engines != null)
+                        {
+                            for (int i = 0; i < origin.carOrigin_engines.Count; i++)
+                            {
+                                var ce = origin.carOrigin_engines[i];
+                                if (ce != null && (byte)ce.engineType == app.EngineType && ce.engineSound != null)
+                                {
+                                    srcPrefab = ce.engineSound;
+                                    break;
+                                }
+                            }
+                            if (srcPrefab == null && origin.carOrigin_engines.Count > 0)
+                                srcPrefab = origin.carOrigin_engines[0]?.engineSound;
+                        }
+                        if (srcPrefab != null)
+                        {
+                            var go = UnityEngine.Object.Instantiate(srcPrefab.gameObject, clone.transform, false);
+                            go.name = "NRP_EngineSound";
+                            go.transform.localPosition = new Vector3(0f, 0.55f, 0.6f);
+                            res = go.GetComponent<RealisticEngineSound>() ?? go.GetComponentInChildren<RealisticEngineSound>(true);
+                        }
+                    }
+                    catch { }
+                }
+
+                // Last-resort: clone local car's RealisticEngineSound (real audio, never synthetic sine hum!)
+                if (res == null)
+                {
+                    try
+                    {
+                        var localRes = LocalCar.Car?.GetComponent<CarLocalCustom>()?.MainEngineSounds
+                                    ?? LocalCar.Car?.gameObject?.GetComponentInChildren<RealisticEngineSound>(true);
+                        if (localRes != null)
+                        {
+                            var go = UnityEngine.Object.Instantiate(localRes.gameObject, clone.transform, false);
+                            go.name = "NRP_EngineSound_Clone";
+                            go.transform.localPosition = new Vector3(0f, 0.55f, 0.6f);
+                            res = go.GetComponent<RealisticEngineSound>() ?? go.GetComponentInChildren<RealisticEngineSound>(true);
+                        }
+                    }
+                    catch { }
+                }
+
+                if (res == null) return null;
+
+                // Disable any RCC coupling scripts so ONLY GhostManager.Tick drives RPM & throttle!
+                try
+                {
+                    var couplers = res.GetComponentsInChildren<SetRPMFromCarRCC_V3>(true);
+                    if (couplers != null)
+                        for (int i = 0; i < couplers.Length; i++)
+                            if (couplers[i] != null) couplers[i].enabled = false;
+                }
+                catch { }
+
+                try
+                {
+                    res.thisCar = null;
+                    res.spatialBlend = 1.0f;
+                    res.dopplerLevel = 0.65f;
+                    res.local_engineVolume = 0.52f;
+                    res.engineVolume = 0.52f;
+                    res.useRPMLimit = true;
+                    res.enableReverseGear = false;
+                    res.engineCurrentRPM = 900f;
+                    res.gasPedalValue = 0f;
+                    res.gameObject.SetActive(true);
+                    res.enabled = true;
+
+                    var childSrcs = res.GetComponentsInChildren<AudioSource>(true);
+                    if (childSrcs != null)
+                    {
+                        for (int i = 0; i < childSrcs.Length; i++)
+                        {
+                            var s = childSrcs[i];
+                            if (s == null) continue;
+                            s.mute = false;
+                            s.spatialBlend = 1.0f;
+                            s.rolloffMode = AudioRolloffMode.Logarithmic;
+                            s.minDistance = 5.0f;
+                            s.maxDistance = 95.0f;
+                            s.dopplerLevel = 0.65f;
+                        }
+                    }
+
+                    Session.Log?.LogInfo($"Ghost engine audio attached: {res.name}");
+                }
+                catch { }
+
+                return res;
+            }
+            catch { return null; }
+        }
+
+        private AudioClip FindSkidClip()
+        {
+            if (LocalCar.Alive(_cachedSkidClip)) return _cachedSkidClip;
+            try
+            {
+                var gm = RCC_GroundMaterials.Instance;
+                if (gm?.frictions != null && gm.frictions.Length > 0 && gm.frictions[0]?.groundSound != null)
+                {
+                    _cachedSkidClip = gm.frictions[0].groundSound;
+                    return _cachedSkidClip;
+                }
+            }
+            catch { }
+            try
+            {
+                var lc = LocalCar.Car;
+                if (LocalCar.Alive(lc))
+                {
+                    var srcs = lc.GetComponentsInChildren<AudioSource>(true);
+                    if (srcs != null)
+                    {
+                        for (int i = 0; i < srcs.Length; i++)
+                        {
+                            var c = srcs[i]?.clip;
+                            if (c == null) continue;
+                            string nm = (c.name ?? "").ToLowerInvariant();
+                            if (nm.Contains("skid") || nm.Contains("tire") || nm.Contains("drift") || nm.Contains("screech"))
+                            {
+                                _cachedSkidClip = c;
+                                return _cachedSkidClip;
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        private AudioSource CreateSkidAudio(GameObject carRoot)
+        {
+            var clip = FindSkidClip();
+            if (carRoot == null || clip == null) return null;
+            try
+            {
+                var go = new GameObject("NRP_SkidAudio");
+                go.transform.SetParent(carRoot.transform, false);
+                go.transform.localPosition = new Vector3(0f, 0.2f, -1.25f);
+                var src = go.AddComponent<AudioSource>();
+                src.clip = clip;
+                src.loop = true;
+                src.playOnAwake = false;
+                src.spatialBlend = 1.0f;
+                src.rolloffMode = AudioRolloffMode.Logarithmic;
+                src.minDistance = 5.0f;
+                src.maxDistance = 85.0f;
+                src.dopplerLevel = 0.4f;
+                src.volume = 0f;
+                src.pitch = 1.0f;
+                return src;
+            }
+            catch { return null; }
+        }
+
+        private static Vector3 FindExhaustTipLocalPos(GameObject carRoot)
+        {
+            Vector3 fallback = new Vector3(-0.48f, 0.26f, -2.18f);
+            if (carRoot == null) return fallback;
+            try
+            {
+                var trs = carRoot.GetComponentsInChildren<Transform>(true);
+                if (trs != null)
+                {
+                    for (int i = 0; i < trs.Length; i++)
+                    {
+                        var tr = trs[i];
+                        if (tr == null) continue;
+                        string nm = (tr.name ?? "").ToLowerInvariant();
+                        if (nm.Contains("exhaust") || nm.Contains("muffler") || nm.Contains("pipe"))
+                        {
+                            Vector3 lp = carRoot.transform.InverseTransformPoint(tr.position);
+                            if (lp.z < -1.2f && lp.z > -3.5f && lp.y > 0.05f && lp.y < 0.9f)
+                                return lp;
+                        }
+                    }
+                }
+            }
+            catch { }
+            return fallback;
+        }
+
         private ParticleSystem CreateWheelSmoke(GameObject carRoot, string name)
         {
             try
             {
-                // 1. Try cloning the game's real asphalt tire smoke prefab first!
-                try
-                {
-                    var gm = RCC_GroundMaterials.Instance;
-                    if (gm != null && gm.frictions != null && gm.frictions.Length > 0 && gm.frictions[0]?.groundParticles != null)
-                    {
-                        var cloned = UnityEngine.Object.Instantiate(gm.frictions[0].groundParticles);
-                        cloned.name = name;
-                        cloned.transform.SetParent(carRoot.transform, false);
-                        var cps = cloned.GetComponent<ParticleSystem>() ?? cloned.GetComponentInChildren<ParticleSystem>();
-                        if (cps != null)
-                        {
-                            var cm = cps.main;
-                            cm.loop = true;
-                            cm.playOnAwake = false;
-                            cm.simulationSpace = ParticleSystemSimulationSpace.World;
-                            var ce = cps.emission;
-                            ce.enabled = false;
-                            cps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                            cloned.SetActive(true);
-                            return cps;
-                        }
-                        UnityEngine.Object.Destroy(cloned);
-                    }
-                }
-                catch { }
-
-                // 2. Fallback: crisp procedural volumetric soft-grey tire smoke ParticleSystem
-                if (_smokeTex == null)
-                {
-                    const int s = 64;
-                    var tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
-                    for (int y = 0; y < s; y++)
-                    {
-                        for (int x = 0; x < s; x++)
-                        {
-                            float dx = (x / (float)(s - 1)) * 2f - 1f;
-                            float dy = (y / (float)(s - 1)) * 2f - 1f;
-                            float d = Mathf.Sqrt(dx * dx + dy * dy);
-                            float a = Mathf.Clamp01(1f - d);
-                            a = a * a;
-                            tex.SetPixel(x, y, new Color(0.92f, 0.93f, 0.95f, a));
-                        }
-                    }
-                    tex.Apply();
-                    _smokeTex = tex;
-                }
-                if (_smokeMat == null)
-                {
-                    var shader = Shader.Find("Particles/Alpha Blended")
-                              ?? Shader.Find("Legacy Shaders/Particles/Alpha Blended")
-                              ?? Shader.Find("Sprites/Default");
-                    _smokeMat = new Material(shader);
-                    _smokeMat.mainTexture = _smokeTex;
-                    _smokeMat.color = new Color(0.90f, 0.92f, 0.95f, 0.55f);
-                }
+                EnsureSmokeMat();
 
                 var go = new GameObject(name);
                 go.transform.SetParent(carRoot.transform, false);
@@ -448,28 +943,28 @@ namespace NightRunnersOnline.Game
                 main.loop = true;
                 main.playOnAwake = false;
                 main.simulationSpace = ParticleSystemSimulationSpace.World;
-                main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 1.1f, constantMax = 1.7f };
-                main.startSize = new ParticleSystem.MinMaxCurve(1.4f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 0.85f, constantMax = 2.0f };
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 1.1f, constantMax = 1.8f };
+                main.startSize = new ParticleSystem.MinMaxCurve(1.5f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 0.9f, constantMax = 2.1f };
                 main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 1.0f, constantMax = 2.4f };
                 main.gravityModifier = -0.14f;
-                main.maxParticles = 240;
-                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.88f, 0.90f, 0.94f, 0.42f));
+                main.maxParticles = 260;
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.90f, 0.92f, 0.96f, 0.52f));
 
                 var em = ps.emission;
                 em.enabled = false;
-                em.rateOverTime = 48f;
+                em.rateOverTime = 55f;
 
                 var sh = ps.shape;
                 sh.enabled = true;
                 sh.shapeType = ParticleSystemShapeType.Sphere;
-                sh.radius = 0.25f;
+                sh.radius = 0.28f;
 
                 var colLife = ps.colorOverLifetime;
                 colLife.enabled = true;
                 var grad = new Gradient();
                 grad.SetKeys(
-                    new[] { new GradientColorKey(new Color(0.92f, 0.93f, 0.96f), 0f), new GradientColorKey(new Color(0.75f, 0.78f, 0.82f), 1f) },
-                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.45f, 0.15f), new GradientAlphaKey(0f, 1f) });
+                    new[] { new GradientColorKey(new Color(0.94f, 0.95f, 0.98f), 0f), new GradientColorKey(new Color(0.76f, 0.79f, 0.84f), 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.55f, 0.14f), new GradientAlphaKey(0f, 1f) });
                 var mmg = colLife.color;
                 mmg.mode = ParticleSystemGradientMode.Gradient;
                 mmg.gradient = grad;
@@ -480,7 +975,7 @@ namespace NightRunnersOnline.Game
                 var szCurve = szLife.size;
                 szCurve.mode = ParticleSystemCurveMode.Curve;
                 szCurve.curveMultiplier = 1f;
-                szCurve.curve = new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(1f, 2.1f));
+                szCurve.curve = new AnimationCurve(new Keyframe(0f, 0.55f), new Keyframe(1f, 2.2f));
                 szLife.size = szCurve;
 
                 var pr = go.GetComponent<ParticleSystemRenderer>();
@@ -492,6 +987,71 @@ namespace NightRunnersOnline.Game
                 }
 
                 ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                return ps;
+            }
+            catch { return null; }
+        }
+
+        private ParticleSystem CreateExhaustSmoke(GameObject carRoot, Vector3 localTip)
+        {
+            try
+            {
+                EnsureSmokeMat();
+
+                var go = new GameObject("NRP_ExhaustSmoke");
+                go.transform.SetParent(carRoot.transform, false);
+                go.transform.localPosition = localTip;
+                go.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+                var ps = go.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.loop = true;
+                main.playOnAwake = true;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.85f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 0.65f, constantMax = 1.05f };
+                main.startSize = new ParticleSystem.MinMaxCurve(0.32f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 0.22f, constantMax = 0.46f };
+                main.startSpeed = new ParticleSystem.MinMaxCurve(1.5f) { mode = ParticleSystemCurveMode.TwoConstants, constantMin = 1.0f, constantMax = 2.2f };
+                main.gravityModifier = -0.18f;
+                main.maxParticles = 90;
+                main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.85f, 0.88f, 0.92f, 0.34f));
+
+                var em = ps.emission;
+                em.enabled = true;
+                em.rateOverTime = 16f;
+
+                var sh = ps.shape;
+                sh.enabled = true;
+                sh.shapeType = ParticleSystemShapeType.Cone;
+                sh.angle = 12f;
+                sh.radius = 0.05f;
+
+                var colLife = ps.colorOverLifetime;
+                colLife.enabled = true;
+                var grad = new Gradient();
+                grad.SetKeys(
+                    new[] { new GradientColorKey(new Color(0.86f, 0.89f, 0.93f), 0f), new GradientColorKey(new Color(0.75f, 0.78f, 0.84f), 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.42f, 0.18f), new GradientAlphaKey(0f, 1f) });
+                var mmg = colLife.color;
+                mmg.mode = ParticleSystemGradientMode.Gradient;
+                mmg.gradient = grad;
+                colLife.color = mmg;
+
+                var szLife = ps.sizeOverLifetime;
+                szLife.enabled = true;
+                var szCurve = szLife.size;
+                szCurve.mode = ParticleSystemCurveMode.Curve;
+                szCurve.curveMultiplier = 1f;
+                szCurve.curve = new AnimationCurve(new Keyframe(0f, 0.45f), new Keyframe(1f, 2.0f));
+                szLife.size = szCurve;
+
+                var pr = go.GetComponent<ParticleSystemRenderer>();
+                if (pr != null)
+                {
+                    pr.sharedMaterial = _smokeMat;
+                    pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    pr.receiveShadows = false;
+                }
+
+                ps.Play();
                 return ps;
             }
             catch { return null; }
@@ -516,9 +1076,22 @@ namespace NightRunnersOnline.Game
             try
             {
                 var mgr = RCC_SceneManager.Instance;
-                var local = LocalCar.Car;
-                if (mgr != null && LocalCar.Alive(local))
-                    mgr.activePlayerVehicle = local;
+                if (mgr == null) return;
+                RCC_CarControllerV3 target = null;
+                var god = GodConstant.Instance;
+                if (god != null && LocalCar.Alive(god.playerCar) &&
+                    god.playerCar.gameObject != null && !(god.playerCar.gameObject.name ?? "").StartsWith("NRP_", StringComparison.Ordinal))
+                {
+                    target = god.playerCar;
+                }
+                else
+                {
+                    var ds = LocalCar.DrivingScene;
+                    if (LocalCar.Alive(ds) && LocalCar.Alive(ds.playerCar) &&
+                        ds.playerCar.gameObject != null && !(ds.playerCar.gameObject.name ?? "").StartsWith("NRP_", StringComparison.Ordinal))
+                        target = ds.playerCar;
+                }
+                if (target != null) mgr.activePlayerVehicle = target;
             }
             catch { }
         }
@@ -578,9 +1151,95 @@ namespace NightRunnersOnline.Game
             return !string.IsNullOrEmpty(key) && _templates.TryGetValue(key, out var p) && LocalCar.Alive(p);
         }
 
+        private static void DisableCullingOnGhost(GameObject go)
+        {
+            if (go == null) return;
+            try
+            {
+                var lods = go.GetComponentsInChildren<LODGroup>(true);
+                if (lods != null)
+                {
+                    for (int i = 0; i < lods.Length; i++)
+                    {
+                        var lg = lods[i];
+                        if (lg == null) continue;
+                        try { lg.ForceLOD(0); } catch { }
+                        lg.enabled = false;
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                var rends = go.GetComponentsInChildren<Renderer>(true);
+                if (rends != null)
+                {
+                    for (int i = 0; i < rends.Length; i++)
+                    {
+                        var r = rends[i];
+                        if (r == null) continue;
+                        try { r.allowOcclusionWhenDynamic = false; } catch { }
+                    }
+                }
+            }
+            catch { }
+            try
+            {
+                var smrs = go.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                if (smrs != null)
+                {
+                    for (int i = 0; i < smrs.Length; i++)
+                    {
+                        var smr = smrs[i];
+                        if (smr != null) smr.updateWhenOffscreen = true;
+                    }
+                }
+            }
+            catch { }
+        }
+
+        private void FinishOwnedSpawnCleanup(GodConstant god, CarParent parent)
+        {
+            try { CarSaveSync.CleanupTempSave(_activeInjectedKeys, _activeOwnedElem); } catch { }
+            _activeInjectedKeys = null;
+            _activeOwnedElem = null;
+            if (_hasOwnedBackup)
+            {
+                _hasOwnedBackup = false;
+                try { if (parent != null) parent.car_saveID = _savedParentSaveId; } catch { }
+                try { if (god != null) god.player_currentDrivingCarSaveID = _savedGodSaveId; } catch { }
+                try { if (god != null && LocalCar.Alive(_savedPlayerCar)) god.playerCar = _savedPlayerCar; } catch { }
+                try
+                {
+                    var mgr = RCC_SceneManager.Instance;
+                    if (mgr != null && LocalCar.Alive(_savedActiveVehicle))
+                        mgr.activePlayerVehicle = _savedActiveVehicle;
+                }
+                catch { }
+                _savedPlayerCar = null;
+                _savedActiveVehicle = null;
+            }
+            RestoreActivePlayerVehicle();
+        }
+
         public bool NeedsCustomRebuild(GhostCar ghost, string carName)
         {
             if (ghost == null) return false;
+            // Upgrade to exact 1:1 OwnedCarSpawn save clone as soon as it finishes building!
+            if (_carSaves.TryGetValue(ghost.Guid, out var sb) && sb != null && sb.Hash != 0)
+            {
+                string saveKey = $"save:{ghost.Guid}:{sb.Hash:X8}";
+                if (ghost.SaveHash != sb.Hash)
+                {
+                    if (_customBuilt.TryGetValue(saveKey, out var savedGo) && LocalCar.Alive(savedGo)) return true;
+                    QueueSaveBuild(ghost.Guid, sb);
+                    if (ghost.SaveHash != 0) return false;
+                }
+                else
+                {
+                    return false;
+                }
+            }
             if (_appearances.TryGetValue(ghost.Guid, out var app))
             {
                 string partsHash = app.PartsHash();
@@ -596,8 +1255,25 @@ namespace NightRunnersOnline.Game
             return !string.IsNullOrEmpty(wanted) && ghost.Source != wanted && ghost.FailedSource != wanted && HasPrefab(wanted);
         }
 
+        public void AbortActiveJob()
+        {
+            if (_activeJob == null) return;
+            var god = GodConstant.Instance;
+            var parent = god != null ? god.carParent : null;
+            bool wasOwned = _activeJob.Stage == JobStage.SpawningOwnedCar || _hasOwnedBackup;
+            _activeJob = null;
+            if (_owHolder != null)
+            {
+                try { UnityEngine.Object.Destroy(_owHolder); } catch { }
+                _owHolder = null;
+            }
+            if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
+            else RestoreActivePlayerVehicle();
+        }
+
         private void PollCarSpawns()
         {
+            if (!LocalCar.IsDriving) return;
             var god = GodConstant.Instance;
             var parent = god != null ? god.carParent : null;
             if (parent == null) return;
@@ -615,8 +1291,9 @@ namespace NightRunnersOnline.Game
                             if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
                             _owHolder = new GameObject("NRP_OverwriteHolder");
                             UnityEngine.Object.DontDestroyOnLoad(_owHolder);
+                            Texture2D liv = (_activeJob.Appearance.LiveryHash != 0 && _liveryCache.TryGetValue(_activeJob.Appearance.LiveryHash, out var cachedLiv)) ? cachedLiv : null;
                             var ow = CarAppearance.BuildOverwriteFromLoadedAssets(
-                                _owHolder, parent, _activeJob.Origin, _activeJob.ModelType, _activeJob.Appearance);
+                                _owHolder, parent, _activeJob.Origin, _activeJob.ModelType, _activeJob.Appearance, liv);
                             parent.ShopCarSpawn_result = null;
                             var routine = parent.ShopCarSpawn(ow, CarParent.CarSetupType.working_hinges, _spawnAnchor.transform, true, false);
                             if (routine != null)
@@ -650,18 +1327,23 @@ namespace NightRunnersOnline.Game
                 GameObject built = null;
                 try
                 {
-                    built = _activeJob.Appearance != null
-                        ? (parent.ShopCarSpawn_result ?? parent.playerOWSpawn_result)
-                        : parent.StockCarSpawn_result;
+                    if (_activeJob.Stage == JobStage.SpawningOwnedCar)
+                        built = parent.OwnedCarSpawn_result;
+                    else
+                        built = _activeJob.Appearance != null
+                            ? (parent.ShopCarSpawn_result ?? parent.playerOWSpawn_result)
+                            : parent.StockCarSpawn_result;
                 }
                 catch { }
 
                 if (built != null && built.Pointer != _lastBuiltPtr)
                 {
                     _lastBuiltPtr = built.Pointer;
+                    bool wasOwned = _activeJob.Stage == JobStage.SpawningOwnedCar;
                     CacheTemplate(_activeJob, built);
                     try
                     {
+                        parent.OwnedCarSpawn_result = null;
                         parent.playerOWSpawn_result = null;
                         parent.ShopCarSpawn_result = null;
                         parent.StockCarSpawn_result = null;
@@ -669,16 +1351,20 @@ namespace NightRunnersOnline.Game
                     catch { }
                     if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
                     _activeJob = null;
-                    RestoreActivePlayerVehicle();
+                    if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
+                    else RestoreActivePlayerVehicle();
                     return;
                 }
 
                 if (Time.realtimeSinceStartup - _activeStartedAt > 14f)
                 {
                     Session.Log.LogWarning("Car build timeout: " + _activeJob.CacheKey);
-                    if (_activeJob.Appearance != null)
+                    bool wasOwned = _activeJob.Stage == JobStage.SpawningOwnedCar;
+                    if (_activeJob.SaveBlob != null || _activeJob.Appearance != null)
                     {
                         _failedCustom.Add(_activeJob.CacheKey);
+                        if (_activeJob.SaveBlob != null && _activeJob.PlayerGuid != null && _appearances.TryGetValue(_activeJob.PlayerGuid, out var fallbackApp))
+                            QueueCustomBuild(_activeJob.PlayerGuid, fallbackApp);
                         _activeJob = null;
                         if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
                     }
@@ -691,7 +1377,8 @@ namespace NightRunnersOnline.Game
                             _failed.Add(_activeJob.ModelKey);
                         _activeJob = null;
                     }
-                    RestoreActivePlayerVehicle();
+                    if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
+                    else RestoreActivePlayerVehicle();
                 }
                 return;
             }
@@ -703,13 +1390,62 @@ namespace NightRunnersOnline.Game
             _queuedKeys.Remove(job.CacheKey);
 
             // Prevent rebuilding/spamming already-cached templates!
-            if (job.Appearance != null)
+            if (job.SaveBlob != null || job.Appearance != null)
             {
                 if (_customBuilt.TryGetValue(job.CacheKey, out var exCustom) && LocalCar.Alive(exCustom)) return;
             }
             else
             {
                 if (_templates.TryGetValue(job.ModelKey, out var exStock) && LocalCar.Alive(exStock)) return;
+            }
+
+            // HIGHEST PRIORITY: 1:1 exact ES3 car save spawn via CarParent.OwnedCarSpawn!
+            if (job.SaveBlob != null)
+            {
+                try
+                {
+                    if (_spawnAnchor == null)
+                    {
+                        _spawnAnchor = new GameObject("NRP_SpawnAnchor");
+                        UnityEngine.Object.DontDestroyOnLoad(_spawnAnchor);
+                        _spawnAnchor.transform.position = new Vector3(0f, -500f, 0f);
+                    }
+
+                    _savedParentSaveId = parent.car_saveID;
+                    _savedGodSaveId = god.player_currentDrivingCarSaveID;
+                    _savedPlayerCar = god.playerCar;
+                    try { _savedActiveVehicle = RCC_SceneManager.Instance?.activePlayerVehicle; } catch { _savedActiveVehicle = null; }
+                    _hasOwnedBackup = true;
+
+                    if (CarSaveSync.InjectTempSave(job.SaveBlob, out _activeInjectedKeys, out _activeOwnedElem))
+                    {
+                        parent.OwnedCarSpawn_result = null;
+                        var ownedRoutine = parent.OwnedCarSpawn(
+                            CarSaveSync.TempSaveId,
+                            CarParent.CarSetupType.working_hinges,
+                            _spawnAnchor.transform,
+                            true, false, false, false);
+                        if (ownedRoutine != null)
+                        {
+                            job.Stage = JobStage.SpawningOwnedCar;
+                            _activeJob = job;
+                            _activeStartedAt = Time.realtimeSinceStartup;
+                            parent.StartCoroutine(ownedRoutine);
+                            Session.Log?.LogInfo($"OwnedCarSpawn started for {job.CacheKey} (keys={job.SaveBlob.Entries.Count})");
+                            return;
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    Session.Log?.LogWarning("OwnedCarSpawn start failed: " + e.Message);
+                }
+
+                FinishOwnedSpawnCleanup(god, parent);
+                _failedCustom.Add(job.CacheKey);
+                if (job.PlayerGuid != null && _appearances.TryGetValue(job.PlayerGuid, out var fbApp))
+                    QueueCustomBuild(job.PlayerGuid, fbApp);
+                return;
             }
 
             if (!CarCatalog.TryGetModelType(job.ModelKey, out var mt))
@@ -732,7 +1468,7 @@ namespace NightRunnersOnline.Game
                 parent.ShopCarSpawn_result = null;
 
                 // 2-phase exact custom car build via ShopCarSpawn(car_auction) when we have authoritative part data!
-                if (job.Appearance != null && (job.Appearance.HasCompleteExtScan || job.Appearance.HasCompleteWhlScan))
+                if (job.Appearance != null && (job.Appearance.HasCompleteExtScan || job.Appearance.HasCompleteWhlScan || job.Appearance.HasCompleteIntScan || job.Appearance.HasCompleteEngScan))
                 {
                     var origin = CarCatalog.FindOrigin(job.ModelKey);
                     if (origin != null)
@@ -742,10 +1478,10 @@ namespace NightRunnersOnline.Game
                         var frontEnd = job.Appearance.FrontEndChassis != 0
                             ? (car_carOrigin.ChassisType)job.Appearance.FrontEndChassis
                             : origin.chassisType;
-                        var engType = default(CarEngine.EngineType);
+                        var engType = (CarEngine.EngineType)job.Appearance.EngineType;
                         try
                         {
-                            if (origin.carOrigin_engines != null && origin.carOrigin_engines.Count > 0 && origin.carOrigin_engines[0] != null)
+                            if (job.Appearance.EngineType == 0 && origin.carOrigin_engines != null && origin.carOrigin_engines.Count > 0 && origin.carOrigin_engines[0] != null)
                                 engType = origin.carOrigin_engines[0].engineType;
                         }
                         catch { }
@@ -805,15 +1541,28 @@ namespace NightRunnersOnline.Game
                 var body = built.GetComponent<Rigidbody>();
                 if (body != null) { body.isKinematic = true; body.useGravity = false; }
 
+                DisableCullingOnGhost(built);
+
                 built.name = "NRP_Template_" + job.CacheKey;
                 built.transform.SetParent(null, true);
                 built.transform.position = new Vector3(0f, -500f, 0f);
                 built.SetActive(false);
                 UnityEngine.Object.DontDestroyOnLoad(built);
 
-                if (job.Appearance != null)
+                if (job.SaveBlob != null)
                 {
-                    CarAppearance.ApplyPaintAndNeon(built, job.Appearance);
+                    if (job.PlayerGuid != null && _appearances.TryGetValue(job.PlayerGuid, out var appForLiv) && appForLiv.LiveryHash != 0 &&
+                        _liveryCache.TryGetValue(appForLiv.LiveryHash, out var cachedLiv))
+                    {
+                        CarAppearance.ApplyLiveryOnly(built, cachedLiv);
+                    }
+                    _customBuilt[job.CacheKey] = built;
+                    Session.Log.LogInfo("1:1 OwnedCarSpawn template ready: " + job.CacheKey);
+                }
+                else if (job.Appearance != null)
+                {
+                    Texture2D liv = (job.Appearance.LiveryHash != 0 && _liveryCache.TryGetValue(job.Appearance.LiveryHash, out var cachedLiv)) ? cachedLiv : null;
+                    CarAppearance.ApplyPaintAndNeon(built, job.Appearance, liv);
                     _customBuilt[job.CacheKey] = built;
                     Session.Log.LogInfo("Custom car ready: " + job.CacheKey);
                 }
@@ -850,6 +1599,51 @@ namespace NightRunnersOnline.Game
             double now = Time.realtimeSinceStartup;
             if (ghost.HasSeq && st.Seq != 0 && (now - ghost.LastPacket) < 3.0 && (int)(st.Seq - ghost.LastSeq) <= 0) return;
 
+            double dtPkt = ghost.LastPacket > 0 ? (now - ghost.LastPacket) : 0.025;
+            if (dtPkt > 0.004 && dtPkt < 0.25)
+            {
+                float clamped = Mathf.Clamp((float)dtPkt, 0.015f, 0.14f);
+                float err = Mathf.Abs(clamped - ghost.AvgPktInterval);
+                ghost.AvgPktInterval = Mathf.Lerp(ghost.AvgPktInterval, clamped, 0.12f);
+                ghost.AvgJitter = Mathf.Lerp(ghost.AvgJitter, err, 0.12f);
+            }
+
+            if (ghost.Snapshots.Count > 0)
+            {
+                var lastSnap = ghost.Snapshots[ghost.Snapshots.Count - 1];
+                float jumpSq = (st.Position - lastSnap.Pos).sqrMagnitude;
+                double gap = now - lastSnap.Time;
+                if (gap <= 1.2 && jumpSq > 2500f) // >50m jump inside 1.2s: guard against single-packet origin-shift spikes!
+                {
+                    if (ghost.PendingWarpCount > 0 && (now - ghost.PendingWarpTime) < 0.8 && (st.Position - ghost.PendingWarpPos).sqrMagnitude < 900f)
+                    {
+                        ghost.PendingWarpCount = 0;
+                        ghost.Snapshots.Clear();
+                    }
+                    else
+                    {
+                        ghost.PendingWarpPos = st.Position;
+                        ghost.PendingWarpCount = 1;
+                        ghost.PendingWarpTime = now;
+                        ghost.LastPacket = now;
+                        return;
+                    }
+                }
+                else
+                {
+                    ghost.PendingWarpCount = 0;
+                    if (gap > 0.8) ghost.Snapshots.Clear();
+                }
+            }
+            ghost.Snapshots.Add(new GhostCar.StateSnap
+            {
+                Time = now,
+                Pos = st.Position,
+                Rot = st.Rotation,
+                Vel = st.Velocity
+            });
+            if (ghost.Snapshots.Count > 16) ghost.Snapshots.RemoveAt(0);
+
             ghost.LastSeq = st.Seq;
             ghost.HasSeq = true;
             ghost.TargetPosition = st.Position;
@@ -857,9 +1651,12 @@ namespace NightRunnersOnline.Game
             ghost.Velocity = st.Velocity;
             ghost.SmoothVelocity = ghost.SmoothVelocity.sqrMagnitude < 0.01f
                 ? st.Velocity
-                : Vector3.Lerp(ghost.SmoothVelocity, st.Velocity, 0.55f);
+                : Vector3.Lerp(ghost.SmoothVelocity, st.Velocity, 0.70f);
             ghost.TargetSteer = st.Steer;
+            ghost.TargetRpm = Mathf.Clamp(st.Rpm, 750f, 9500f);
             ghost.LightsOn = (st.Flags & CarFlags.Lights) != 0;
+            ghost.BoostFlaming = (st.Flags & CarFlags.BoostFlame) != 0;
+            ghost.Reversing = (st.Flags & CarFlags.Reverse) != 0;
             ghost.Braking = st.Brake > 0.1f;
             ghost.Drifting = (st.Flags & CarFlags.Drift) != 0 || ((st.Flags & CarFlags.Handbrake) != 0 && st.Velocity.magnitude > 4f);
             ghost.GasInput = st.Gas;
@@ -876,41 +1673,25 @@ namespace NightRunnersOnline.Game
             if (_ghosts.Count == 0) return;
             if (!LocalCar.IsDriving) return;
             dt = Mathf.Clamp(dt, 0.001f, 0.05f);
-            var cam = Camera.main;
             var localCar = LocalCar.Car;
             Vector3 localPos = LocalCar.Alive(localCar) ? localCar.transform.position : Vector3.zero;
             float now = Time.realtimeSinceStartup;
 
+            List<string> deadGuids = null;
             foreach (var ghost in _ghosts.Values)
             {
-                if (ghost == null || !LocalCar.Alive(ghost.Root)) continue;
-                // Tight dead-reckoning (max 0.08s at 30Hz) so cars NEVER overshoot into walls on fast highway curves!
-                float age = Mathf.Clamp((float)(now - ghost.LastPacket), 0f, 0.08f);
-                // Convert map-invariant network position to local Unity space (immune to floatingPoint_correction!)
-                Vector3 predicted = LocalCar.ToLocalPos(ghost.TargetPosition + ghost.SmoothVelocity * (age * 0.7f));
-
+                if (ghost == null || !LocalCar.Alive(ghost.Root))
+                {
+                    if (ghost != null) (deadGuids ??= new List<string>()).Add(ghost.Guid);
+                    continue;
+                }
                 var root = ghost.Root.transform;
-                float dist = Vector3.Distance(root.position, predicted);
                 float speed = ghost.SmoothVelocity.magnitude;
 
-                if (dist > 35f)
-                {
-                    root.position = predicted;
-                    root.rotation = ghost.TargetRotation;
-                    ghost.CollisionGraceUntil = Math.Max(ghost.CollisionGraceUntil, now + 1.5f);
-                }
-                else
-                {
-                    float posStiff = Mathf.Lerp(10f, 18f, Mathf.Clamp01(speed / 55f));
-                    float rotStiff = Mathf.Lerp(12f, 20f, Mathf.Clamp01(speed / 55f));
-                    root.position = Vector3.Lerp(root.position, predicted, 1f - Mathf.Exp(-posStiff * dt));
-                    root.rotation = Quaternion.Slerp(root.rotation, ghost.TargetRotation, 1f - Mathf.Exp(-rotStiff * dt));
-                }
-
-                // Enable solid chassis collider once grace period expires and cars aren't overlapping
+                // Enable solid chassis collider once grace period expires (disabled in Car Meet No-Collision mode!)
                 if (ghost.BodyCollider != null)
                 {
-                    bool shouldCollide = now >= ghost.CollisionGraceUntil;
+                    bool shouldCollide = !CarExtrasSync.CarMeetNoCollision && now >= ghost.CollisionGraceUntil;
                     if (shouldCollide && !ghost.BodyCollider.enabled && LocalCar.Alive(localCar))
                     {
                         float sep = Vector3.Distance(root.position, localPos);
@@ -960,26 +1741,251 @@ namespace NightRunnersOnline.Game
                     if (go != null && go.activeSelf != ghost.Braking) go.SetActive(ghost.Braking);
                 }
 
+                // Real per-car RealisticEngineSound synced to RPM & throttle
+                float distToLocal = Vector3.Distance(root.position, localPos);
+                ghost.SmoothRpm = Mathf.Lerp(ghost.SmoothRpm, ghost.TargetRpm, 1f - Mathf.Exp(-10f * dt));
+                if (LocalCar.Alive(ghost.EngineSound))
+                {
+                    try
+                    {
+                        var res = ghost.EngineSound;
+                        bool audible = Time.timeScale > 0.01f && distToLocal < 95f;
+                        res.engineCurrentRPM = ghost.SmoothRpm;
+                        res.gasPedalValue = Mathf.Clamp01(ghost.GasInput);
+                        res.isReversing = ghost.Reversing;
+                        res.local_engineVolume = audible ? 0.52f : 0f;
+                        res.engineVolume = audible ? 0.52f : 0f;
+                        res.spatialBlend = 1.0f;
+                        if (audible != ghost.LastEngineAudible && ghost.EngineAudioSources != null)
+                        {
+                            ghost.LastEngineAudible = audible;
+                            for (int i = 0; i < ghost.EngineAudioSources.Length; i++)
+                            {
+                                var s = ghost.EngineAudioSources[i];
+                                if (s == null) continue;
+                                s.mute = !audible;
+                                s.spatialBlend = 1.0f;
+                            }
+                        }
+                    }
+                    catch { }
+                }
+
                 // Remote rear tire drift / handbrake / burnout smoke
                 float lateral = Mathf.Abs(Vector3.Dot(ghost.SmoothVelocity, root.right));
-                bool burnout = ghost.GasInput > 0.65f && speed > 0.4f && speed < 8f;
-                bool smoking = ghost.Drifting || (lateral > 2.6f && speed > 5.5f) || burnout;
+                bool smoking = ghost.Drifting
+                            || (lateral > 1.8f && speed > 4f)
+                            || (ghost.GasInput > 0.6f && ghost.TargetRpm > 4000f && speed < 14f)
+                            || (ghost.Braking && speed > 12f && ghost.GasInput > 0.35f);
                 Vector3 rlPos = ghost.RearLeft != null ? ghost.RearLeft.position - Vector3.up * 0.22f : root.TransformPoint(new Vector3(-0.82f, 0.15f, -1.35f));
                 Vector3 rrPos = ghost.RearRight != null ? ghost.RearRight.position - Vector3.up * 0.22f : root.TransformPoint(new Vector3(0.82f, 0.15f, -1.35f));
                 UpdateWheelSmoke(ghost.SmokeRL, rlPos, smoking);
                 UpdateWheelSmoke(ghost.SmokeRR, rrPos, smoking);
 
-                var plate = root.Find("nameplate");
-                if (plate != null && cam != null)
+                // 3D spatial remote tire screech / drift audio
+                if (LocalCar.Alive(ghost.SkidAudio))
                 {
-                    plate.rotation = Quaternion.LookRotation(plate.position - cam.transform.position);
-                    if (ghost.PlateRenderer != null)
+                    try
                     {
-                        Vector3 toPlate = plate.position - cam.transform.position;
-                        bool inFront = Vector3.Dot(cam.transform.forward, toPlate) > 0f;
-                        ghost.PlateRenderer.enabled = inFront && toPlate.magnitude < 140f;
+                        bool skidAudible = smoking && Time.timeScale > 0.01f && distToLocal < 85f;
+                        float targetVol = skidAudible
+                            ? Mathf.Lerp(0.28f, 0.62f, Mathf.Clamp01(speed / 35f * 0.6f + ghost.GasInput * 0.4f))
+                            : 0f;
+                        ghost.SkidAudio.volume = Mathf.MoveTowards(ghost.SkidAudio.volume, targetVol, dt * (skidAudible ? 4.0f : 3.0f));
+                        ghost.SkidAudio.pitch = Mathf.Lerp(0.88f, 1.18f, Mathf.Clamp01(speed / 40f));
+                        if (ghost.SkidAudio.volume > 0.02f && !ghost.SkidAudio.isPlaying)
+                            ghost.SkidAudio.Play();
+                        else if (ghost.SkidAudio.volume <= 0.01f && ghost.SkidAudio.isPlaying)
+                            ghost.SkidAudio.Pause();
+                    }
+                    catch { }
+                }
+
+                // Idle & revving exhaust pipe smoke
+                if (LocalCar.Alive(ghost.ExhaustSmoke))
+                {
+                    ghost.ExhaustSmoke.transform.position = root.TransformPoint(ghost.ExhaustLocalPos);
+                    ghost.ExhaustSmoke.transform.rotation = Quaternion.LookRotation(-root.forward, Vector3.up);
+                    bool exhaustOn = speed < 28f;
+                    var exEm = ghost.ExhaustSmoke.emission;
+                    if (exEm.enabled != exhaustOn) exEm.enabled = exhaustOn;
+                    if (exhaustOn)
+                    {
+                        exEm.rateOverTime = Mathf.Lerp(14f, 34f, ghost.GasInput);
+                        if (!ghost.ExhaustSmoke.isPlaying) ghost.ExhaustSmoke.Play();
+                    }
+                    else if (ghost.ExhaustSmoke.isPlaying)
+                    {
+                        ghost.ExhaustSmoke.Stop(false, ParticleSystemStopBehavior.StopEmitting);
                     }
                 }
+
+                // Sync remote Car Meet hinges, turn signals, high-beam flash, horn, and police siren!
+                var ex = CarExtrasSync.GetRemote(ghost.Guid);
+                if (ex != null)
+                {
+                    ex.HoodBlend = Mathf.Lerp(ex.HoodBlend, ex.HoodOpen ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
+                    ex.TrunkBlend = Mathf.Lerp(ex.TrunkBlend, ex.TrunkOpen ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
+                    ex.DoorBlend = Mathf.Lerp(ex.DoorBlend, ex.DoorsOpen ? 1f : 0f, 1f - Mathf.Exp(-6f * dt));
+                    CarExtrasSync.ApplyHingesToCar(ghost.Root, ghost.CachedCustom, ex.HoodBlend, ex.TrunkBlend, ex.DoorBlend, ref ghost.HingesActive);
+
+                    bool blink = ((int)(now * 2.2f) % 2) == 0;
+                    if (ghost.SignalLeft != null)
+                        ghost.SignalLeft.enabled = blink && (ex.SignalState == 2 || ex.SignalState == 3);
+                    if (ghost.SignalRight != null)
+                        ghost.SignalRight.enabled = blink && (ex.SignalState == 1 || ex.SignalState == 3);
+
+                    if (ex.FlashHighBeam != ghost.LastAppliedFlash)
+                    {
+                        ghost.LastAppliedFlash = ex.FlashHighBeam;
+                        bool wantOn = ex.FlashHighBeam || ghost.LightsOn;
+                        for (int i = 0; i < ghost.HeadLights.Count; i++)
+                            if (ghost.HeadLights[i] != null) ghost.HeadLights[i].enabled = wantOn;
+                        for (int i = 0; i < ghost.HeadLightMeshes.Count; i++)
+                            if (ghost.HeadLightMeshes[i] != null) ghost.HeadLightMeshes[i].SetActive(wantOn);
+                    }
+
+                    if (ex.HornOn && !ghost.LastHornState && LocalCar.Alive(ghost.HornAudio))
+                    {
+                        try { ghost.HornAudio.PlayOneShot(CarExtrasSync.EnsureHornClip(), 0.7f); } catch { }
+                    }
+                    ghost.LastHornState = ex.HornOn;
+                }
+
+                // Remote police siren lightbar during Cops & Robbers Tag mode
+                bool isCop = GameModes.IsPlayerCop(ghost.Guid);
+                if (isCop)
+                {
+                    if (!LocalCar.Alive(ghost.SirenGo))
+                        ghost.SirenGo = GameModes.CreatePoliceLightbar(ghost.Root, out ghost.SirenRed, out ghost.SirenBlue);
+                    GameModes.PulsePoliceLights(ghost.SirenRed, ghost.SirenBlue);
+                }
+                else if (LocalCar.Alive(ghost.SirenGo))
+                {
+                    try { UnityEngine.Object.Destroy(ghost.SirenGo); } catch { }
+                    ghost.SirenGo = null; ghost.SirenRed = null; ghost.SirenBlue = null;
+                }
+
+                // Remote overdrive & natural off-throttle backfire exhaust flames (local-space locked to exact pipe tips!)
+                bool flameOn = ghost.BoostFlaming || (ex != null && now < ex.BackfireUntil);
+                for (int fi = 0; fi < ghost.BoostFlames.Count; fi++)
+                {
+                    var fps = ghost.BoostFlames[fi];
+                    if (!LocalCar.Alive(fps)) continue;
+                    var bfEm = fps.emission;
+                    if (flameOn)
+                    {
+                        if (!bfEm.enabled) bfEm.enabled = true;
+                        if (!fps.isPlaying) fps.Play();
+                    }
+                    else if (fps.isPlaying || bfEm.enabled)
+                    {
+                        bfEm.enabled = false;
+                        fps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+                    }
+                }
+
+            }
+            if (deadGuids != null)
+            {
+                for (int i = 0; i < deadGuids.Count; i++)
+                    _ghosts.Remove(deadGuids[i]);
+            }
+        }
+
+        /// <summary>
+        /// Runs in LateUpdate() right alongside RCC_Camera so remote cars glide smoothly at full monitor FPS
+        /// using Forza-style 65ms Hermite cubic snapshot interpolation (zero stutter at 300+ km/h!).
+        /// </summary>
+        public void LateTick(float dt)
+        {
+            if (_ghosts.Count == 0 || !LocalCar.IsDriving) return;
+            dt = Mathf.Clamp(dt, 0.001f, 0.05f);
+            double now = Time.realtimeSinceStartup;
+            var cam = LocalCar.MainCam;
+
+            foreach (var ghost in _ghosts.Values)
+            {
+                if (ghost == null || !LocalCar.Alive(ghost.Root)) continue;
+                var root = ghost.Root.transform;
+
+                float targetDelay = Mathf.Clamp(ghost.AvgPktInterval * 2.5f + ghost.AvgJitter * 2.5f, 0.075f, 0.165f);
+                ghost.InterpDelay = Mathf.MoveTowards(ghost.InterpDelay, targetDelay, dt * 0.08f);
+                double renderTime = now - ghost.InterpDelay;
+                Vector3 desiredNetPos = ghost.TargetPosition;
+                Quaternion desiredRot = ghost.TargetRotation;
+
+                var snaps = ghost.Snapshots;
+                int count = snaps.Count;
+                if (count >= 2)
+                {
+                    bool found = false;
+                    for (int i = count - 2; i >= 0; i--)
+                    {
+                        var a = snaps[i];
+                        var b = snaps[i + 1];
+                        if (a.Time <= renderTime && renderTime <= b.Time)
+                        {
+                            float segDt = Mathf.Max(0.001f, (float)(b.Time - a.Time));
+                            float u = Mathf.Clamp01((float)((renderTime - a.Time) / segDt));
+                            float u2 = u * u;
+                            float u3 = u2 * u;
+                            float h00 = 2f * u3 - 3f * u2 + 1f;
+                            float h10 = u3 - 2f * u2 + u;
+                            float h01 = -2f * u3 + 3f * u2;
+                            float h11 = u3 - u2;
+                            desiredNetPos = h00 * a.Pos + h10 * (a.Vel * segDt) + h01 * b.Pos + h11 * (b.Vel * segDt);
+                            desiredRot = Quaternion.Slerp(a.Rot, b.Rot, u);
+                            found = true;
+                            break;
+                        }
+                    }
+                    if (!found)
+                    {
+                        var newest = snaps[count - 1];
+                        if (renderTime > newest.Time)
+                        {
+                            float extra = Mathf.Clamp((float)(renderTime - newest.Time), 0f, 0.22f);
+                            float damp = 1f - Mathf.Clamp01(extra * 0.35f);
+                            desiredNetPos = newest.Pos + newest.Vel * (extra * damp);
+                            desiredRot = newest.Rot;
+                        }
+                        else
+                        {
+                            var oldest = snaps[0];
+                            desiredNetPos = oldest.Pos;
+                            desiredRot = oldest.Rot;
+                        }
+                    }
+                }
+                else if (count == 1)
+                {
+                    var only = snaps[0];
+                    float extra = Mathf.Clamp((float)(renderTime - only.Time), 0f, 0.22f);
+                    desiredNetPos = only.Pos + only.Vel * extra;
+                    desiredRot = only.Rot;
+                }
+
+                if (!ghost.RenderInit || (ghost.RenderNetPos - desiredNetPos).sqrMagnitude > 2025f)
+                {
+                    ghost.RenderNetPos = desiredNetPos;
+                    ghost.RenderRot = desiredRot;
+                    ghost.RenderInit = true;
+                    if (count > 0) ghost.CollisionGraceUntil = Math.Max(ghost.CollisionGraceUntil, (float)now + 1.5f);
+                }
+                else
+                {
+                    float alpha = 1f - Mathf.Exp(-18f * dt);
+                    ghost.RenderNetPos = Vector3.Lerp(ghost.RenderNetPos, desiredNetPos, alpha);
+                    ghost.RenderRot = Quaternion.Slerp(ghost.RenderRot, desiredRot, alpha);
+                }
+
+                root.position = LocalCar.ToLocalPos(ghost.RenderNetPos);
+                root.rotation = ghost.RenderRot;
+
+                // Hide legacy 3D TextMesh nameplate so there is never a big floating sign blocking the road!
+                if (ghost.PlateRenderer != null && ghost.PlateRenderer.enabled)
+                    ghost.PlateRenderer.enabled = false;
             }
         }
 
@@ -991,6 +1997,11 @@ namespace NightRunnersOnline.Game
             _templates.Clear();
             _customBuilt.Clear();
             _appearances.Clear();
+            foreach (var tex in _liveryCache.Values) { try { if (tex != null) UnityEngine.Object.Destroy(tex); } catch { } }
+            _liveryCache.Clear();
+            _liveryBuffers.Clear();
+            _carSaves.Clear();
+            _carSaveBuffers.Clear();
             try { if (_spawnAnchor != null) UnityEngine.Object.Destroy(_spawnAnchor); } catch { }
             try { if (_owHolder != null) UnityEngine.Object.Destroy(_owHolder); } catch { }
             _spawnAnchor = null;
