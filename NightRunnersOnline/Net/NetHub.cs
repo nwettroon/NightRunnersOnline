@@ -241,7 +241,12 @@ namespace NightRunnersOnline.Net
         private void HandleHello(NetPeer peer, NetDataReader reader)
         {
             ushort ver = reader.GetUShort();
-            if (ver != Const.ProtocolVersion) { peer.Disconnect(); return; }
+            if (ver != Const.ProtocolVersion)
+            {
+                peer.Disconnect(new[] { Const.KickReasonVersion });
+                Session.Say("A player with a different mod version tried to join. They need to update.", 6f);
+                return;
+            }
             string guid = reader.GetString();
             string name = reader.GetString();
             string endpoint = $"{peer.Address}:{peer.Port}";
@@ -335,7 +340,15 @@ namespace NightRunnersOnline.Net
                 _hostPeer = null;
                 Session.Log.LogInfo("انقطع الاتصال: " + info.Reason);
                 if (_suppressEndEvent) return;
-                if (Session.State == SessionState.Joining)
+                bool wrongVersion = false;
+                try { wrongVersion = info.AdditionalData != null && info.AdditionalData.AvailableBytes > 0 && info.AdditionalData.GetByte() == Const.KickReasonVersion; } catch { }
+                if (wrongVersion)
+                {
+                    Session.Fail(Const.UpdateMessage);
+                    Session.Reset();
+                    NetEvents.SessionEnded?.Invoke();
+                }
+                else if (Session.State == SessionState.Joining)
                 {
                     Session.Fail("Connection failed: " + info.Reason);
                     Session.Reset();
@@ -892,7 +905,7 @@ namespace NightRunnersOnline.Net
             w.Put(st.Velocity.x); w.Put(st.Velocity.y); w.Put(st.Velocity.z);
             w.Put(st.Steer); w.Put(st.Gas); w.Put(st.Brake);
             w.Put(st.Gear);
-            w.Put((ushort)(st.Rpm * 10));
+            w.Put((ushort)Mathf.Clamp(st.Rpm, 0f, 60000f));
             w.Put((byte)st.Flags);
             w.Put(st.CarName ?? "");
         }
@@ -910,7 +923,7 @@ namespace NightRunnersOnline.Net
                 };
                 st.Steer = r.GetFloat(); st.Gas = r.GetFloat(); st.Brake = r.GetFloat();
                 st.Gear = r.GetByte();
-                st.Rpm = r.GetUShort() / 10f;
+                st.Rpm = r.GetUShort();
                 st.Flags = (CarFlags)r.GetByte();
                 st.CarName = r.GetString();
                 return st;

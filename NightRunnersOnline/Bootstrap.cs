@@ -48,6 +48,7 @@ namespace NightRunnersOnline
         private void OnPlayerAdded(string guid, string name)
         {
             if (guid == Session.MyGuid) return;
+            WheelSync.Resend();
             // Re-send cached appearance packet immediately without touching ES3 disk!
             if (_cachedAppearanceData != null && _cachedAppearanceData.Length > 0)
             {
@@ -79,14 +80,18 @@ namespace NightRunnersOnline
 
         private void OnPlayerRemoved(string guid)
         {
-            _ghosts.Despawn(guid);
+            _ghosts.ReleasePlayer(guid);
             VoiceChat.Remove(guid);
             RaceManager.OnPlayerLeft(guid);
         }
 
+        private float _freeAssetsAt;
+
         private void OnSessionEnded()
         {
-            _ghosts.Clear();
+            _freeAssetsAt = Time.realtimeSinceStartup + 1f;
+            _ghosts.ForgetAll();
+            WheelSync.ClearRemote();
             VoiceChat.ClearAll();
             RaceManager.ResetToIdle();
             WeatherManager.OnSessionReset();
@@ -209,6 +214,14 @@ namespace NightRunnersOnline
             TrafficSync.Update(Time.deltaTime);
             WatchScene();
 
+            _ghosts.DrainTick();
+            if (_freeAssetsAt > 0f && Time.realtimeSinceStartup > _freeAssetsAt && !_ghosts.IsBuilding)
+            {
+                // Remote cars leave their merged meshes and paint copies behind; Unity only drops those on request.
+                _freeAssetsAt = 0f;
+                Resources.UnloadUnusedAssets();
+            }
+
             bool driving = LocalCar.IsDriving;
             if (driving != _wasDriving)
             {
@@ -291,6 +304,7 @@ namespace NightRunnersOnline
                 AppearanceTick();
                 PumpOutgoingLiveryChunks();
                 PumpOutgoingCarSaveChunks();
+                WheelSync.Tick(_ghosts.IsBuilding);
                 _ghosts.Tick(Time.deltaTime);
                 RespawnTick();
                 SweepTick();
@@ -346,6 +360,7 @@ namespace NightRunnersOnline
         {
             // Only read ES3 save files right after entering/exiting garage (max 2 reads), NEVER periodically while driving!
             if (!_appearanceDirty && _appearanceReadsRemaining <= 0) return;
+            if (_ghosts.IsBuilding) return; // never read our car while the game is busy with someone else's
             _appearanceTimer += Time.unscaledDeltaTime;
             if (_appearanceTimer < 2.0f) return;
             _appearanceTimer = 0f;

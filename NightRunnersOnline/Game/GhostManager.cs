@@ -40,7 +40,16 @@ namespace NightRunnersOnline.Game
             public int Received;
             public byte[][] Chunks;
         }
-        private readonly HashSet<string> _failedCustom = new(StringComparer.OrdinalIgnoreCase);
+        private class FailInfo { public int Count; public float RetryAt; }
+        private readonly Dictionary<string, FailInfo> _failedCustom = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, float> _waitingSince = new();
+        private const int MaxBuildTries = 3;
+        private const float BuildTimeout = 25f;     // seconds without any result
+        private const float SettleTime = 0.35f;     // let the new car's own scripts run once before freezing it
+        private const float UnknownStateWait = 6f;  // used only when the game's build state cannot be read
+        private SpawnJob _draining;                 // cancelled build the game is still working on
+        private float _drainUntil;
+        private RCC_CarControllerV3 _drainPlayerCar;
         private readonly Queue<SpawnJob> _spawnQueue = new();
         private readonly HashSet<string> _queuedKeys = new(StringComparer.OrdinalIgnoreCase);
 
@@ -80,6 +89,205 @@ namespace NightRunnersOnline.Game
             public JobStage Stage;
             public car_carOrigin Origin;
             public car_carOrigin.ModelType ModelType;
+            public Il2CppSystem.Collections.IEnumerator Routine;
+            public GameObject Result;
+            public float ResultAt;
+            public float DoneAt;
+        }
+
+        /// <summary>True while the game is building another player's car (or finishing a cancelled one).</summary>
+        public bool IsBuilding => _activeJob != null || _draining != null;
+
+        private bool IsFailed(string key)
+            => _failedCustom.TryGetValue(key, out var f) && (f.Count >= MaxBuildTries || Time.realtimeSinceStartup < f.RetryAt);
+
+        private void MarkFailed(string key)
+        {
+            if (!_failedCustom.TryGetValue(key, out var f)) _failedCustom[key] = f = new FailInfo();
+            f.Count++;
+            f.RetryAt = Time.realtimeSinceStartup + 12f * f.Count;
+            Session.Log?.LogWarning($"Car build failed ({f.Count}/{MaxBuildTries}): {key}");
+        }
+
+        private bool IsPending(string guid)
+        {
+            if (_activeJob != null && _activeJob.PlayerGuid == guid) return true;
+            foreach (var j in _spawnQueue) if (j.PlayerGuid == guid) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Reads the hidden state of the game's own build routine: true = finished, false = still working, null = unknown.
+        /// (A C# iterator keeps -1 there between frames only after its last step.)
+        /// </summary>
+        private static unsafe bool? IsRoutineFinished(Il2CppSystem.Collections.IEnumerator routine)
+        {
+            try
+            {
+                if (routine == null) return null;
+                IntPtr obj = routine.Pointer;
+                if (obj == IntPtr.Zero) return null;
+                IntPtr klass = Il2CppInterop.Runtime.IL2CPP.il2cpp_object_get_class(obj);
+                IntPtr field = Il2CppInterop.Runtime.IL2CPP.GetIl2CppField(klass, "<>1__state");
+                if (field == IntPtr.Zero) return null;
+                int state = *(int*)(obj + (int)Il2CppInterop.Runtime.IL2CPP.il2cpp_field_get_offset(field));
+                return state < 0;
+            }
+            catch { return null; }
+        }
+
+        private static GameObject ReadResult(CarParent parent, SpawnJob job)
+        {
+            GameObject go = null;
+            try
+            {
+                if (job.Stage == JobStage.SpawningOwnedCar) go = parent.OwnedCarSpawn_result;
+                else if (job.Appearance != null) go = parent.ShopCarSpawn_result ?? parent.playerOWSpawn_result;
+                else go = parent.StockCarSpawn_result;
+                if (go == null || !LocalCar.Alive(go)) return null;
+                // Our cars are built far below the map. Anything else is a car the game made for itself.
+                if (go.transform.position.y > -300f) return null;
+            }
+            catch { return null; }
+            return go;
+        }
+
+        private static void ClearResults(CarParent parent)
+        {
+            try
+            {
+                parent.OwnedCarSpawn_result = null;
+                parent.playerOWSpawn_result = null;
+                parent.ShopCarSpawn_result = null;
+                parent.StockCarSpawn_result = null;
+            }
+            catch { }
+        }
+
+        private static bool IsExpectedModel(SpawnJob job, GameObject built)
+        {
+            try
+            {
+                var origin = built.GetComponent<CarLocalCustom>()?.carOrigin;
+                if (origin == null || origin.modelType == car_carOrigin.ModelType.null_type) return true;
+                if (job.SaveBlob != null) return (int)origin.modelType == job.SaveBlob.ModelType;
+                return !CarCatalog.TryGetModelType(job.ModelKey, out var want) || origin.modelType == want;
+            }
+            catch { return true; }
+        }
+
+        private void DestroyHolder()
+        {
+            if (_owHolder == null) return;
+            try { UnityEngine.Object.Destroy(_owHolder); } catch { }
+            _owHolder = null;
+        }
+
+        /// <summary>Stops waiting for a build. Whatever the game still delivers for it is thrown away, never given to another player.</summary>
+        private void CancelActive(CarParent parent)
+        {
+            var job = _activeJob;
+            if (job == null) return;
+            _activeJob = null;
+            bool wasOwned = job.Stage == JobStage.SpawningOwnedCar;
+            if (IsRoutineFinished(job.Routine) != true)
+            {
+                _draining = job;
+                _drainUntil = Time.realtimeSinceStartup + 30f;
+                _drainPlayerCar = _savedPlayerCar ?? LocalCar.Car;
+            }
+            else if (LocalCar.Alive(job.Result))
+            {
+                try { UnityEngine.Object.Destroy(job.Result); } catch { }
+            }
+            DestroyHolder();
+            if (wasOwned || _hasOwnedBackup) FinishOwnedSpawnCleanup(GodConstant.Instance, parent);
+            else RestoreActivePlayerVehicle();
+        }
+
+        /// <summary>Runs every frame, also outside a session, until a cancelled build is really over.</summary>
+        public void DrainTick()
+        {
+            if (_draining == null) return;
+            var god = GodConstant.Instance;
+            var parent = god != null ? god.carParent : null;
+            bool over = parent == null || Time.realtimeSinceStartup > _drainUntil || IsRoutineFinished(_draining.Routine) == true;
+            if (!over) return;
+            var late = parent != null ? ReadResult(parent, _draining) : null;
+            if (late != null)
+            {
+                try
+                {
+                    var rcc = late.GetComponent<RCC_CarControllerV3>();
+                    if (rcc != null && god.playerCar != null && god.playerCar.Pointer == rcc.Pointer && LocalCar.Alive(_drainPlayerCar))
+                        god.playerCar = _drainPlayerCar;
+                    UnityEngine.Object.Destroy(late);
+                }
+                catch { }
+                ClearResults(parent);
+            }
+            _draining = null;
+            _drainPlayerCar = null;
+            LocalCar.BuildGuardCar = null;
+            RestoreActivePlayerVehicle();
+        }
+
+        /// <summary>Drops prepared cars of this player that are no longer shown, so memory does not grow during long sessions.</summary>
+        private void PruneTemplates(string guid, string keepA, string keepB)
+        {
+            List<string> old = null;
+            foreach (var key in _customBuilt.Keys)
+            {
+                if (key == keepA || key == keepB) continue;
+                if (key.StartsWith($"save:{guid}:", StringComparison.Ordinal) || key.StartsWith($"p:{guid}:", StringComparison.Ordinal))
+                    (old ??= new List<string>()).Add(key);
+            }
+            if (old == null) return;
+            foreach (var key in old)
+            {
+                try { if (LocalCar.Alive(_customBuilt[key])) UnityEngine.Object.Destroy(_customBuilt[key]); } catch { }
+                _customBuilt.Remove(key);
+            }
+            Session.Log?.LogInfo($"Removed {old.Count} old prepared car(s) of {guid}");
+        }
+
+        /// <summary>A player left: remove the car and everything prepared for it (the small data stays in case they return).</summary>
+        public void ReleasePlayer(string guid)
+        {
+            Despawn(guid);
+            PruneTemplates(guid, null, null);
+            _waitingSince.Remove(guid);
+            if (_activeJob != null && _activeJob.PlayerGuid == guid) CancelActive(GodConstant.Instance?.carParent);
+            if (_spawnQueue.Count > 0)
+            {
+                var keep = new List<SpawnJob>();
+                foreach (var j in _spawnQueue)
+                {
+                    if (j.PlayerGuid == guid) _queuedKeys.Remove(j.CacheKey);
+                    else keep.Add(j);
+                }
+                _spawnQueue.Clear();
+                foreach (var j in keep) _spawnQueue.Enqueue(j);
+            }
+        }
+
+        /// <summary>The session ended: forget every player's data.</summary>
+        public void ForgetAll()
+        {
+            Clear();
+            CancelActive(GodConstant.Instance?.carParent);
+            _spawnQueue.Clear();
+            _queuedKeys.Clear();
+            foreach (var go in _customBuilt.Values) { try { if (LocalCar.Alive(go)) UnityEngine.Object.Destroy(go); } catch { } }
+            _customBuilt.Clear();
+            _appearances.Clear();
+            _carSaves.Clear();
+            _carSaveBuffers.Clear();
+            _liveryBuffers.Clear();
+            foreach (var tex in _liveryCache.Values) { try { if (LocalCar.Alive(tex)) UnityEngine.Object.Destroy(tex); } catch { } }
+            _liveryCache.Clear();
+            _failedCustom.Clear();
+            _waitingSince.Clear();
         }
 
         public int Count => _ghosts.Count;
@@ -111,11 +319,12 @@ namespace NightRunnersOnline.Game
             {
                 if (ghost.SaveHash != 0)
                 {
+                    if (SameModel(ghost.Source, app)) CarAppearance.CorrectPaint(ghost.Root, app);
                     if (liv != null) CarAppearance.ApplyLiveryOnly(ghost.Root, liv);
                 }
                 else
                 {
-                    CarAppearance.ApplyPaintAndNeon(ghost.Root, app, liv);
+                    if (SameModel(ghost.Source, app)) CarAppearance.ApplyPaintAndNeon(ghost.Root, app, liv);
                     string partsHash = app.PartsHash();
                     if (ghost.PartsHash == partsHash)
                     {
@@ -133,6 +342,24 @@ namespace NightRunnersOnline.Game
             }
         }
 
+        private static bool SameModel(string source, CarAppearance app)
+            => source != null && app != null && string.Equals(source, CarCatalog.Resolve(app.ModelName), StringComparison.OrdinalIgnoreCase);
+
+        /// <summary>PNG size from its header, so a tiny file cannot unpack into a gigantic picture.</summary>
+        private static bool IsReasonablePng(byte[] png)
+        {
+            if (png.Length < 33 || png[0] != 0x89 || png[1] != 0x50 || png[2] != 0x4E || png[3] != 0x47) return false;
+            int w = (png[16] << 24) | (png[17] << 16) | (png[18] << 8) | png[19];
+            int h = (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23];
+            return w > 0 && h > 0 && w <= 2048 && h <= 2048;
+        }
+
+        private static void DropOtherBuffers<T>(Dictionary<string, T> buffers, string guid)
+        {
+            foreach (var k in new List<string>(buffers.Keys))
+                if (k.StartsWith(guid + ":", StringComparison.Ordinal)) buffers.Remove(k);
+        }
+
         public void OnLiveryChunk(string guid, uint hash, ushort idx, ushort total, byte[] chunk)
         {
             if (hash == 0 || total == 0 || total > 512 || idx >= total || chunk == null) return;
@@ -145,6 +372,7 @@ namespace NightRunnersOnline.Game
             string key = $"{guid}:{hash:X8}";
             if (!_liveryBuffers.TryGetValue(key, out var asm) || asm.TotalChunks != total)
             {
+                DropOtherBuffers(_liveryBuffers, guid);
                 asm = new LiveryAssembly { Hash = hash, TotalChunks = total, Chunks = new byte[total][] };
                 _liveryBuffers[key] = asm;
             }
@@ -169,6 +397,7 @@ namespace NightRunnersOnline.Game
                     pos += part.Length;
                 }
 
+                if (!IsReasonablePng(full)) { Session.Log?.LogWarning("Livery refused: not a normal picture."); return; }
                 var tex = new Texture2D(2, 2, TextureFormat.RGBA32, false);
                 tex.name = $"NRP_Livery_{hash:X8}";
                 if (ImageConversion.LoadImage(tex, new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<byte>(full)))
@@ -203,6 +432,7 @@ namespace NightRunnersOnline.Game
                 string bufKey = $"{guid}:{hash:X8}";
                 if (!_carSaveBuffers.TryGetValue(bufKey, out var asm) || asm.TotalChunks != total)
                 {
+                    DropOtherBuffers(_carSaveBuffers, guid);
                     asm = new CarSaveAssembly { Hash = hash, TotalChunks = total, Chunks = new byte[total][] };
                     _carSaveBuffers[bufKey] = asm;
                 }
@@ -239,7 +469,7 @@ namespace NightRunnersOnline.Game
         {
             if (blob == null || blob.Hash == 0) return;
             string jobKey = $"save:{guid}:{blob.Hash:X8}";
-            if (_failedCustom.Contains(jobKey)) return;
+            if (IsFailed(jobKey) || _activeJob?.CacheKey == jobKey) return;
             if (_customBuilt.TryGetValue(jobKey, out var existing) && LocalCar.Alive(existing)) return;
             if (!_queuedKeys.Add(jobKey)) return;
             _spawnQueue.Enqueue(new SpawnJob
@@ -275,7 +505,7 @@ namespace NightRunnersOnline.Game
             string modelKey = CarCatalog.Resolve(app.ModelName);
             if (string.IsNullOrEmpty(modelKey)) return;
             string jobKey = $"p:{guid}:{app.PartsHash()}";
-            if (_failedCustom.Contains(jobKey)) return;
+            if (IsFailed(jobKey) || _activeJob?.CacheKey == jobKey) return;
             if (_customBuilt.TryGetValue(jobKey, out var existing) && LocalCar.Alive(existing)) return;
             if (!_queuedKeys.Add(jobKey)) return;
             _spawnQueue.Enqueue(new SpawnJob
@@ -332,21 +562,34 @@ namespace NightRunnersOnline.Game
                     actualSource = resolvedKey;
                     actualPartsHash = app.PartsHash();
                 }
-                else if (actualSaveHash == 0 && (!_carSaves.ContainsKey(guid) || _failedCustom.Contains($"save:{guid}:{_carSaves[guid].Hash:X8}")))
+                else if (actualSaveHash == 0 && (!_carSaves.ContainsKey(guid) || IsFailed($"save:{guid}:{_carSaves[guid].Hash:X8}")))
                 {
                     QueueCustomBuild(guid, app);
                 }
             }
 
-            // 2. Fallback to stock model prefab cache while custom build finishes
+            // 2. A plain car of the RIGHT model while the exact one is still being prepared
             if (source == null)
             {
-                source = TryPrefab(resolvedKey);
+                if (HasPrefab(resolvedKey)) source = TryPrefab(resolvedKey);
+                else
+                {
+                    if (!_waitingSince.TryGetValue(guid, out float since)) _waitingSince[guid] = since = Time.realtimeSinceStartup;
+                    if (!IsPending(guid) || Time.realtimeSinceStartup - since > 8f) source = TryPrefab(resolvedKey);
+                }
                 if (source != null) actualSource = resolvedKey;
             }
 
-            // 3. Last-resort temporary fallback to local car mesh
-            if (source == null) source = local.gameObject;
+            // 3. Never show our own car in someone else's place: wait until their car is ready.
+            //    Only when the game cannot build that model at all do we use ours, so they are not invisible in a race.
+            if (source == null)
+            {
+                bool hopeless = resolvedKey == null || _failed.Contains(resolvedKey);
+                if (!hopeless || IsPending(guid)) return;
+                source = local.gameObject;
+                Session.Log.LogWarning($"No car could be built for {name} ({carName}); using a stand-in.");
+            }
+            _waitingSince.Remove(guid);
 
             GameObject clone;
             try
@@ -378,9 +621,10 @@ namespace NightRunnersOnline.Game
                 Texture2D liv = (app.LiveryHash != 0 && _liveryCache.TryGetValue(app.LiveryHash, out var cachedLiv)) ? cachedLiv : null;
                 if (actualSaveHash != 0)
                 {
+                    if (SameModel(actualSource, app)) CarAppearance.CorrectPaint(clone, app);
                     if (liv != null) CarAppearance.ApplyLiveryOnly(clone, liv);
                 }
-                else
+                else if (SameModel(actualSource, app))
                 {
                     CarAppearance.ApplyPaintAndNeon(clone, app, liv);
                 }
@@ -419,6 +663,9 @@ namespace NightRunnersOnline.Game
                 Vel = ghost.Velocity
             });
             _ghosts[guid] = ghost;
+            PruneTemplates(guid,
+                saveBlob != null ? $"save:{guid}:{saveBlob.Hash:X8}" : null,
+                app != null ? $"p:{guid}:{app.PartsHash()}" : null);
             Session.Log.LogInfo($"Spawned {name} (model={ghost.Source ?? "fallback"}, ownedSave={actualSaveHash != 0}, custom={actualPartsHash != null}, total {_ghosts.Count})");
 
             RestoreActivePlayerVehicle();
@@ -544,6 +791,14 @@ namespace NightRunnersOnline.Game
                     ghost.FrontRight = rcc.FrontRightWheelTransform;
                     ghost.RearLeft = rcc.RearLeftWheelTransform;
                     ghost.RearRight = rcc.RearRightWheelTransform;
+                    for (int i = 0; i < 4; i++)
+                    {
+                        var w = WheelOf(ghost, i);
+                        var pivot = w != null ? w.parent : null;
+                        if (pivot == null || pivot.name == null || !pivot.name.StartsWith("Pivot_", StringComparison.Ordinal)) continue;
+                        ghost.WheelPivot[i] = pivot;
+                        ghost.WheelCamber[i] = Mathf.DeltaAngle(0f, pivot.localEulerAngles.z);
+                    }
                 }
 
                 // Real per-car RealisticEngineSound (zero synthetic hum!) + 3D tire drift/skid screech audio
@@ -798,7 +1053,19 @@ namespace NightRunnersOnline.Game
 
                 try
                 {
-                    res.thisCar = null;
+                    // The game's own sound code reads its car every frame (without one it only throws errors and stays silent),
+                    // so give it the remote car, set up like an AI racer: RPM and throttle come from us, not from local input.
+                    var soundCar = clone.GetComponent<RCC_CarControllerV3>();
+                    if (soundCar != null)
+                    {
+                        soundCar.isStillCar = false;
+                        soundCar.isShopCar = false;
+                        soundCar.externalController = true;
+                        soundCar.racer_soundMode = (RCC_CarControllerV3.racer_SoundMode)1;
+                        soundCar.engineRunning = true;
+                        if (!(soundCar.ogMaxRPM > 1000f)) soundCar.ogMaxRPM = Mathf.Max(soundCar.maxEngineRPM, 7000f);
+                    }
+                    res.thisCar = soundCar;
                     res.spatialBlend = 1.0f;
                     res.dopplerLevel = 0.65f;
                     res.local_engineVolume = 0.52f;
@@ -1126,7 +1393,7 @@ namespace NightRunnersOnline.Game
                 _templates.Remove(key);
             }
 
-            if (_failed.Contains(key)) return null;
+            if (_failed.Contains(key) || _activeJob?.CacheKey == key) return null;
 
             if (_queuedKeys.Add(key))
             {
@@ -1199,6 +1466,7 @@ namespace NightRunnersOnline.Game
             try { CarSaveSync.CleanupTempSave(_activeInjectedKeys, _activeOwnedElem); } catch { }
             _activeInjectedKeys = null;
             _activeOwnedElem = null;
+            if (_draining == null) LocalCar.BuildGuardCar = null;
             if (_hasOwnedBackup)
             {
                 _hasOwnedBackup = false;
@@ -1229,7 +1497,7 @@ namespace NightRunnersOnline.Game
                 {
                     if (_customBuilt.TryGetValue(saveKey, out var savedGo) && LocalCar.Alive(savedGo)) return true;
                     QueueSaveBuild(ghost.Guid, sb);
-                    if (ghost.SaveHash != 0) return false;
+                    if (ghost.SaveHash != 0 && !IsFailed(saveKey)) return false;
                 }
                 else
                 {
@@ -1244,6 +1512,13 @@ namespace NightRunnersOnline.Game
                     string jobKey = $"p:{ghost.Guid}:{partsHash}";
                     if (_customBuilt.TryGetValue(jobKey, out var built) && LocalCar.Alive(built)) return true;
                     QueueCustomBuild(ghost.Guid, app);
+                    // The exact build failed: at least show the right model.
+                    string model = CarCatalog.Resolve(app.ModelName);
+                    if (model != null && ghost.Source != model && (ghost.Source == null || IsFailed(jobKey)))
+                    {
+                        if (HasPrefab(model)) return true;
+                        TryPrefab(model);
+                    }
                 }
                 return false;
             }
@@ -1254,17 +1529,7 @@ namespace NightRunnersOnline.Game
         public void AbortActiveJob()
         {
             if (_activeJob == null) return;
-            var god = GodConstant.Instance;
-            var parent = god != null ? god.carParent : null;
-            bool wasOwned = _activeJob.Stage == JobStage.SpawningOwnedCar || _hasOwnedBackup;
-            _activeJob = null;
-            if (_owHolder != null)
-            {
-                try { UnityEngine.Object.Destroy(_owHolder); } catch { }
-                _owHolder = null;
-            }
-            if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
-            else RestoreActivePlayerVehicle();
+            CancelActive(GodConstant.Instance?.carParent);
         }
 
         private void PollCarSpawns()
@@ -1272,14 +1537,17 @@ namespace NightRunnersOnline.Game
             if (!LocalCar.IsDriving) return;
             var god = GodConstant.Instance;
             var parent = god != null ? god.carParent : null;
-            if (parent == null) return;
+            if (parent == null || _draining != null) return;
 
             if (_activeJob != null)
             {
+                // The game's own timers stand still while it is paused; ours must too.
+                if (Time.timeScale < 0.01f) _activeStartedAt += Time.unscaledDeltaTime;
                 if (_activeJob.Stage == JobStage.LoadingAssets)
                 {
                     bool busy = false;
                     try { busy = parent.loading_custom; } catch { }
+                    if (IsRoutineFinished(_activeJob.Routine) == false) busy = true;
                     if (!busy && (Time.realtimeSinceStartup - _activeStartedAt) > 0.15f)
                     {
                         try
@@ -1295,6 +1563,7 @@ namespace NightRunnersOnline.Game
                             if (routine != null)
                             {
                                 _activeJob.Stage = JobStage.SpawningCar;
+                                _activeJob.Routine = routine;
                                 _activeStartedAt = Time.realtimeSinceStartup;
                                 parent.StartCoroutine(routine);
                                 return;
@@ -1304,78 +1573,19 @@ namespace NightRunnersOnline.Game
                         {
                             Session.Log?.LogWarning("Custom ShopCarSpawn start failed: " + e.Message);
                         }
-                        _failedCustom.Add(_activeJob.CacheKey);
-                        if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
-                        _activeJob = null;
-                        RestoreActivePlayerVehicle();
+                        MarkFailed(_activeJob.CacheKey);
+                        CancelActive(parent);
                         return;
                     }
-                    if (Time.realtimeSinceStartup - _activeStartedAt > 14f)
+                    if (Time.realtimeSinceStartup - _activeStartedAt > BuildTimeout)
                     {
-                        Session.Log?.LogWarning("load_customization timeout: " + _activeJob.CacheKey);
-                        _failedCustom.Add(_activeJob.CacheKey);
-                        _activeJob = null;
-                        RestoreActivePlayerVehicle();
+                        MarkFailed(_activeJob.CacheKey);
+                        CancelActive(parent);
                     }
                     return;
                 }
 
-                GameObject built = null;
-                try
-                {
-                    if (_activeJob.Stage == JobStage.SpawningOwnedCar)
-                        built = parent.OwnedCarSpawn_result;
-                    else
-                        built = _activeJob.Appearance != null
-                            ? (parent.ShopCarSpawn_result ?? parent.playerOWSpawn_result)
-                            : parent.StockCarSpawn_result;
-                }
-                catch { }
-
-                if (built != null && built.Pointer != _lastBuiltPtr)
-                {
-                    _lastBuiltPtr = built.Pointer;
-                    bool wasOwned = _activeJob.Stage == JobStage.SpawningOwnedCar;
-                    CacheTemplate(_activeJob, built);
-                    try
-                    {
-                        parent.OwnedCarSpawn_result = null;
-                        parent.playerOWSpawn_result = null;
-                        parent.ShopCarSpawn_result = null;
-                        parent.StockCarSpawn_result = null;
-                    }
-                    catch { }
-                    if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
-                    _activeJob = null;
-                    if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
-                    else RestoreActivePlayerVehicle();
-                    return;
-                }
-
-                if (Time.realtimeSinceStartup - _activeStartedAt > 14f)
-                {
-                    Session.Log.LogWarning("Car build timeout: " + _activeJob.CacheKey);
-                    bool wasOwned = _activeJob.Stage == JobStage.SpawningOwnedCar;
-                    if (_activeJob.SaveBlob != null || _activeJob.Appearance != null)
-                    {
-                        _failedCustom.Add(_activeJob.CacheKey);
-                        if (_activeJob.SaveBlob != null && _activeJob.PlayerGuid != null && _appearances.TryGetValue(_activeJob.PlayerGuid, out var fallbackApp))
-                            QueueCustomBuild(_activeJob.PlayerGuid, fallbackApp);
-                        _activeJob = null;
-                        if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
-                    }
-                    else
-                    {
-                        var origin = CarCatalog.FindOrigin(_activeJob.ModelKey);
-                        if (origin != null && origin.carOrigin_chassis != null)
-                            _templates[_activeJob.ModelKey] = origin.carOrigin_chassis.gameObject;
-                        else
-                            _failed.Add(_activeJob.ModelKey);
-                        _activeJob = null;
-                    }
-                    if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
-                    else RestoreActivePlayerVehicle();
-                }
+                PollRunningBuild(god, parent);
                 return;
             }
 
@@ -1384,6 +1594,7 @@ namespace NightRunnersOnline.Game
 
             var job = _spawnQueue.Dequeue();
             _queuedKeys.Remove(job.CacheKey);
+            if (IsFailed(job.CacheKey)) return;
 
             // Prevent rebuilding/spamming already-cached templates!
             if (job.SaveBlob != null || job.Appearance != null)
@@ -1412,6 +1623,7 @@ namespace NightRunnersOnline.Game
                     _savedPlayerCar = god.playerCar;
                     try { _savedActiveVehicle = RCC_SceneManager.Instance?.activePlayerVehicle; } catch { _savedActiveVehicle = null; }
                     _hasOwnedBackup = true;
+                    LocalCar.BuildGuardCar = LocalCar.Car;
 
                     if (CarSaveSync.InjectTempSave(job.SaveBlob, out _activeInjectedKeys, out _activeOwnedElem))
                     {
@@ -1424,6 +1636,7 @@ namespace NightRunnersOnline.Game
                         if (ownedRoutine != null)
                         {
                             job.Stage = JobStage.SpawningOwnedCar;
+                            job.Routine = ownedRoutine;
                             _activeJob = job;
                             _activeStartedAt = Time.realtimeSinceStartup;
                             parent.StartCoroutine(ownedRoutine);
@@ -1438,9 +1651,7 @@ namespace NightRunnersOnline.Game
                 }
 
                 FinishOwnedSpawnCleanup(god, parent);
-                _failedCustom.Add(job.CacheKey);
-                if (job.PlayerGuid != null && _appearances.TryGetValue(job.PlayerGuid, out var fbApp))
-                    QueueCustomBuild(job.PlayerGuid, fbApp);
+                FailJob(job);
                 return;
             }
 
@@ -1486,6 +1697,7 @@ namespace NightRunnersOnline.Game
                         if (loadRoutine != null)
                         {
                             job.Stage = JobStage.LoadingAssets;
+                            job.Routine = loadRoutine;
                             _activeJob = job;
                             _activeStartedAt = Time.realtimeSinceStartup;
                             parent.StartCoroutine(loadRoutine);
@@ -1499,7 +1711,10 @@ namespace NightRunnersOnline.Game
                 }
 
                 // Fallback: clean StockCarSpawn (zero random AI parts), then apply exact paint/neon (+ guarded removed parts)
+                if (job.Appearance != null) MarkFailed(job.CacheKey);
                 job.Appearance = null;
+                job.PlayerGuid = null;
+                job.CacheKey = job.ModelKey;
                 if (_templates.TryGetValue(job.ModelKey, out var alreadyStock) && LocalCar.Alive(alreadyStock))
                     return;
                 var routine = parent.StockCarSpawn(mt, CarParent.CarSetupType.working_hinges, _spawnAnchor.transform, true, false, false);
@@ -1507,6 +1722,7 @@ namespace NightRunnersOnline.Game
                 if (routine != null)
                 {
                     job.Stage = JobStage.SpawningCar;
+                    job.Routine = routine;
                     parent.StartCoroutine(routine);
                     _activeJob = job;
                     _activeStartedAt = Time.realtimeSinceStartup;
@@ -1519,9 +1735,73 @@ namespace NightRunnersOnline.Game
             catch (Exception e)
             {
                 Session.Log.LogWarning("SpawnJob (" + job.CacheKey + "): " + e.Message);
-                if (_owHolder != null) { try { UnityEngine.Object.Destroy(_owHolder); } catch { } _owHolder = null; }
+                DestroyHolder();
                 _activeJob = null;
+                FailJob(job);
             }
+        }
+
+        private void PollRunningBuild(GodConstant god, CarParent parent)
+        {
+            var job = _activeJob;
+            float now = Time.realtimeSinceStartup;
+            var built = ReadResult(parent, job);
+            if (built != null && built.Pointer != _lastBuiltPtr && (job.Result == null || job.Result.Pointer != built.Pointer))
+            {
+                job.Result = built;
+                job.ResultAt = now;
+            }
+
+            // The game hands out the car object BEFORE its parts, paint and wheels are all in place.
+            // So wait for its build routine to end, then a moment more for the car's own scripts.
+            bool? finished = IsRoutineFinished(job.Routine);
+            if (finished == true && job.DoneAt <= 0f)
+            {
+                job.DoneAt = now;
+                try { var body = job.Result?.GetComponent<Rigidbody>(); if (body != null) body.isKinematic = true; } catch { }
+            }
+            bool hasCar = job.Result != null && LocalCar.Alive(job.Result);
+            bool ready = hasCar && (finished == true ? now - job.DoneAt >= SettleTime
+                                  : finished == null && now - job.ResultAt >= UnknownStateWait);
+
+            if (ready)
+            {
+                bool wasOwned = job.Stage == JobStage.SpawningOwnedCar;
+                _lastBuiltPtr = job.Result.Pointer;
+                ClearResults(parent);
+                DestroyHolder();
+                _activeJob = null;
+                if (IsExpectedModel(job, job.Result)) CacheTemplate(job, job.Result);
+                else
+                {
+                    Session.Log?.LogWarning("Built car is a different model, thrown away: " + job.CacheKey);
+                    try { UnityEngine.Object.Destroy(job.Result); } catch { }
+                    FailJob(job);
+                }
+                if (wasOwned) FinishOwnedSpawnCleanup(god, parent);
+                else RestoreActivePlayerVehicle();
+                return;
+            }
+
+            bool endedEmpty = finished == true && !hasCar && now - job.DoneAt > 1.5f;
+            if (endedEmpty || now - _activeStartedAt > BuildTimeout)
+            {
+                CancelActive(parent);
+                FailJob(job);
+            }
+        }
+
+        private void FailJob(SpawnJob job)
+        {
+            if (job.PlayerGuid != null && (job.SaveBlob != null || job.Appearance != null))
+            {
+                MarkFailed(job.CacheKey);
+                if (job.SaveBlob != null && _appearances.TryGetValue(job.PlayerGuid, out var app)) QueueCustomBuild(job.PlayerGuid, app);
+                return;
+            }
+            var origin = CarCatalog.FindOrigin(job.ModelKey);
+            if (origin != null && origin.carOrigin_chassis != null) _templates[job.ModelKey] = origin.carOrigin_chassis.gameObject;
+            else _failed.Add(job.ModelKey);
         }
 
         private void CacheTemplate(SpawnJob job, GameObject built)
@@ -1571,7 +1851,7 @@ namespace NightRunnersOnline.Game
             catch (Exception e)
             {
                 Session.Log.LogWarning("CacheTemplate: " + e.Message);
-                _failed.Add(job.ModelKey);
+                FailJob(job);
             }
         }
 
@@ -1663,6 +1943,43 @@ namespace NightRunnersOnline.Game
             }
         }
 
+        private static Transform WheelOf(GhostCar g, int i) => i == 0 ? g.FrontLeft : i == 1 ? g.FrontRight : i == 2 ? g.RearLeft : g.RearRight;
+
+        /// <summary>Same as the game does: the pivot tilts and steers, the wheel spins, right-hand wheels are turned to face out.</summary>
+        private static void TurnWheel(GhostCar ghost, int i, float steer)
+        {
+            var w = WheelOf(ghost, i);
+            if (w == null) return;
+            var stance = Quaternion.AngleAxis(ghost.WheelCamber[i], Vector3.forward) * Quaternion.AngleAxis(steer, Vector3.up);
+            var spin = Quaternion.AngleAxis(ghost.WheelSpin, Vector3.right);
+            if ((i & 1) == 1) spin *= Quaternion.AngleAxis(180f, Vector3.up);
+            var pivot = ghost.WheelPivot[i];
+            if (pivot != null)
+            {
+                pivot.localRotation = stance;
+                w.localRotation = spin;
+            }
+            else w.localRotation = stance * spin;
+        }
+
+        /// <summary>Puts the wheels where they really are on the other player's screen (ride height, fitment, camber).</summary>
+        private static void ApplyWheelPose(GhostCar ghost, Transform root)
+        {
+            var pose = WheelSync.GetRemote(ghost.Guid);
+            if (pose == null || pose == ghost.AppliedWheelPose) return;
+            ghost.AppliedWheelPose = pose;
+            for (int i = 0; i < 4; i++)
+            {
+                var w = WheelOf(ghost, i);
+                if (w == null) continue;
+                // A pose far from this wheel belongs to another car (they just switched); the next pose will fit.
+                if ((root.InverseTransformPoint(w.position) - pose.Pos[i]).sqrMagnitude > 0.6f * 0.6f) continue;
+                var mover = ghost.WheelPivot[i] ?? w;
+                mover.position += root.TransformPoint(pose.Pos[i]) - w.position;
+                ghost.WheelCamber[i] = pose.Camber[i];
+            }
+        }
+
         public void Tick(float dt)
         {
             PollCarSpawns();
@@ -1700,13 +2017,8 @@ namespace NightRunnersOnline.Game
                 ghost.SmoothSteer = Mathf.Lerp(ghost.SmoothSteer, ghost.TargetSteer, 1f - Mathf.Exp(-14f * dt));
                 float forwardSpeed = Vector3.Dot(ghost.SmoothVelocity, root.forward);
                 ghost.WheelSpin = (ghost.WheelSpin + forwardSpeed / 0.33f * Mathf.Rad2Deg * dt) % 360f;
-                Quaternion frontRot = Quaternion.Euler(ghost.WheelSpin, ghost.SmoothSteer * 30f, 0f);
-                Quaternion rearRot = Quaternion.Euler(ghost.WheelSpin, 0f, 0f);
-
-                if (ghost.FrontLeft != null) ghost.FrontLeft.localRotation = frontRot;
-                if (ghost.FrontRight != null) ghost.FrontRight.localRotation = frontRot;
-                if (ghost.RearLeft != null) ghost.RearLeft.localRotation = rearRot;
-                if (ghost.RearRight != null) ghost.RearRight.localRotation = rearRot;
+                ApplyWheelPose(ghost, root);
+                for (int i = 0; i < 4; i++) TurnWheel(ghost, i, i < 2 ? ghost.SmoothSteer * 30f : 0f);
 
                 // Sync remote headlights, pop-up headlights, and brake lights
                 if (!ghost.LightsInitialized || ghost.LightsOn != ghost.AppliedLightsOn)
@@ -1747,6 +2059,12 @@ namespace NightRunnersOnline.Game
                         var res = ghost.EngineSound;
                         bool audible = Time.timeScale > 0.01f && distToLocal < 95f;
                         res.engineCurrentRPM = ghost.SmoothRpm;
+                        var soundCar = res.thisCar;
+                        if (soundCar != null)
+                        {
+                            soundCar.engineRPM = ghost.SmoothRpm;
+                            soundCar.speed = speed * 3.6f;
+                        }
                         res.gasPedalValue = Mathf.Clamp01(ghost.GasInput);
                         res.isReversing = ghost.Reversing;
                         res.local_engineVolume = audible ? 0.52f : 0f;

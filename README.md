@@ -29,7 +29,7 @@
 
 `NightRunnersOnline-Manual.zip` is there if you would rather copy the files yourself.
 
-**All players need the same version of the mod.**
+**All players need the same version of the mod.** Version 4 cannot play with older versions, so everyone has to update.
 
 ## Play
 
@@ -55,7 +55,7 @@ Something does not work? [Open an issue](https://github.com/nwettroon/NightRunne
 2. حمّل `NightRunnersOnline-Setup.exe` من [صفحة الإصدارات](https://github.com/nwettroon/NightRunnersOnline/releases/latest) وشغّله. للتحديث ثبّته فوق النسخة القديمة.
 3. شغّل اللعبة من Steam، وأنت تسوق اضغط `F8`.
 
-كل شيء من نفس القائمة: استضافة، انضمام بالكود أو من السيرفرات العامة، كلمة مرور، شات صوتي، سباقات برهان، إهداء فلوس، والطقس. ولازم كل اللاعبين يكون عندهم نفس نسخة المود.
+كل شيء من نفس القائمة: استضافة، انضمام بالكود أو من السيرفرات العامة، كلمة مرور، شات صوتي، سباقات برهان، إهداء فلوس، والطقس. ولازم كل اللاعبين يكون عندهم نفس نسخة المود. الإصدار 4 ما يشتغل مع الإصدارات القديمة، فلازم الكل يحدّث.
 
 </div>
 

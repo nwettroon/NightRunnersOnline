@@ -25,6 +25,7 @@ namespace NightRunnersOnline.Net
         private bool _publishedPingLoc;
         private readonly Dictionary<string, ulong> _peers = new();
         private readonly HashSet<string> _authenticated = new();
+        private readonly HashSet<string> _rejected = new(); // players with a different mod version
         private readonly Dictionary<string, int> _peerRtts = new();
         private readonly Dictionary<string, long> _lastPingSent = new();
         private readonly HashSet<string> _seenControlIds = new();
@@ -269,6 +270,15 @@ namespace NightRunnersOnline.Net
             }
             _lobby = res.m_ulSteamIDLobby;
             ulong myId = SteamUser.GetSteamID().m_SteamID;
+            string roomVer = SteamMatchmaking.GetLobbyData(new CSteamID(_lobby), "ver");
+            if (!string.IsNullOrEmpty(roomVer) && roomVer != Const.ProtocolVersion.ToString())
+            {
+                Session.Log.LogWarning($"Room uses protocol {roomVer}, this mod uses {Const.ProtocolVersion}");
+                Leave();
+                Session.Reset();
+                Session.Fail(Const.UpdateMessage);
+                return;
+            }
             _host = SteamMatchmaking.GetLobbyOwner(new CSteamID(_lobby)).m_SteamID;
             Session.Players.Clear();
             Session.States.Clear();
@@ -332,6 +342,7 @@ namespace NightRunnersOnline.Net
             _lastPingSent.Clear();
             _seenControlIds.Clear();
             _seenControlQueue.Clear();
+            _rejected.Clear();
             _lobby = 0;
             _host = 0;
             _isHost = false;
@@ -432,7 +443,7 @@ namespace NightRunnersOnline.Net
             w.Write(st.Rotation.x); w.Write(st.Rotation.y); w.Write(st.Rotation.z); w.Write(st.Rotation.w);
             w.Write(st.Velocity.x); w.Write(st.Velocity.y); w.Write(st.Velocity.z);
             w.Write(st.Steer); w.Write(st.Gas); w.Write(st.Brake);
-            w.Write(st.Gear); w.Write((ushort)(st.Rpm * 10)); w.Write((byte)st.Flags);
+            w.Write(st.Gear); w.Write((ushort)Mathf.Clamp(st.Rpm, 0f, 60000f)); w.Write((byte)st.Flags);
             w.Write(st.CarName ?? "");
         });
 
@@ -700,7 +711,7 @@ namespace NightRunnersOnline.Net
                             Velocity = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle())
                         };
                         st.Steer = r.ReadSingle(); st.Gas = r.ReadSingle(); st.Brake = r.ReadSingle();
-                        st.Gear = r.ReadByte(); st.Rpm = r.ReadUInt16() / 10f; st.Flags = (CarFlags)r.ReadByte();
+                        st.Gear = r.ReadByte(); st.Rpm = r.ReadUInt16(); st.Flags = (CarFlags)r.ReadByte();
                         st.CarName = r.ReadString();
                         st.Time = Time.realtimeSinceStartup;
                         // Drop out-of-order unreliable packets so cars never jump backward
@@ -710,7 +721,7 @@ namespace NightRunnersOnline.Net
                             break;
                         Session.States[guid] = st;
                         Session.LastSeen[guid] = st.Time;
-                        if (!Session.Players.ContainsKey(guid) && guid != Session.MyGuid && ulong.TryParse(guid, out ulong stSid) && IsLobbyMember(stSid))
+                        if (!Session.Players.ContainsKey(guid) && guid != Session.MyGuid && !_rejected.Contains(guid) && ulong.TryParse(guid, out ulong stSid) && IsLobbyMember(stSid))
                         {
                             _peers[guid] = stSid;
                             string n = SafePersonaName(stSid);
@@ -826,11 +837,15 @@ namespace NightRunnersOnline.Net
                     }
                     case Op.Kick:
                         if (Session.State == SessionState.Offline) break;
-                        Session.Fail("You were kicked by the leader.");
+                    {
+                        string reason = "You were kicked by the leader.";
+                        try { r.ReadString(); if (ms.Position < ms.Length && r.ReadByte() == Const.KickReasonVersion) reason = Const.UpdateMessage; } catch { }
+                        Session.Fail(reason);
                         Leave();
                         Session.Reset();
                         NetEvents.SessionEnded?.Invoke();
                         break;
+                    }
                     case Op.Migrate:
                     {
                         string newLobby = r.ReadString();
@@ -978,7 +993,7 @@ namespace NightRunnersOnline.Net
                     continue;
                 }
 
-                if (!_isHost) continue;
+                if (!_isHost || _rejected.Contains(guid)) continue;
                 // Do NOT bypass password protection in SyncMembers; wait for Op.Hello!
                 if (Session.Password.Length > 0 && !_authenticated.Contains(guid)) continue;
                 if (Session.Players.Count >= Const.MaxPlayers) continue;
@@ -1038,9 +1053,13 @@ namespace NightRunnersOnline.Net
 
             if (ver != Const.ProtocolVersion)
             {
-                SendControl(Op.Kick, w => w.Write(canonicalGuid), canonicalGuid, useLobbyChat: true);
+                SendControl(Op.Kick, w => { w.Write(canonicalGuid); w.Write(Const.KickReasonVersion); }, canonicalGuid, useLobbyChat: true);
+                if (_rejected.Add(canonicalGuid))
+                    Session.Say($"{name} has a different mod version and needs to update.", 6f);
+                RemovePlayer(canonicalGuid, true);
                 return;
             }
+            _rejected.Remove(canonicalGuid);
             if (Session.Password.Length > 0 && pw != Session.Password)
             {
                 SendControl(Op.Kick, w => w.Write(canonicalGuid), canonicalGuid, useLobbyChat: true);

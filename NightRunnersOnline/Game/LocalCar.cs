@@ -25,10 +25,17 @@ namespace NightRunnersOnline.Game
             catch { return false; }
         }
 
+        /// <summary>
+        /// Set while another player's car is being built: the game may briefly call that car "the player car",
+        /// and nothing of it may be read or sent as ours.
+        /// </summary>
+        internal static RCC_CarControllerV3 BuildGuardCar;
+
         public static RCC_CarControllerV3 Car
         {
             get
             {
+                if (BuildGuardCar != null && IsValidLocalCar(BuildGuardCar, requireActive: true)) return BuildGuardCar;
                 try
                 {
                     var god = GodConstant.Instance;
@@ -358,6 +365,9 @@ namespace NightRunnersOnline.Game
         public string PartsHash;
         public string FullAppearanceHash;
         public uint SaveHash;
+        public WheelPose AppliedWheelPose;
+        public readonly float[] WheelCamber = new float[4];
+        public readonly Transform[] WheelPivot = new Transform[4]; // steers and tilts (carries the brake caliper); the wheel inside it only spins
         public CarLocalCustom CachedCustom;
         public bool HingesActive;
         public bool LastAppliedFlash;

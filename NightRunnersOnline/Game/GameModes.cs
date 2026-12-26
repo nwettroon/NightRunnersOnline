@@ -536,6 +536,7 @@ namespace NightRunnersOnline.Game
                     case FeatureOp.TagState: OnTagPacket(r); break;
                     case FeatureOp.LeaderboardRecord: OnLeaderboardRecord(r); break;
                     case FeatureOp.CarSaveChunk: Bootstrap.Ghosts?.OnCarSaveChunk(fromGuid, payload); break;
+                    case FeatureOp.WheelPose: WheelSync.OnPacket(fromGuid, payload); break;
                     case FeatureOp.GroupRaceInvite:
                         GroupInviteActive = true;
                         GroupInviteHost = fromGuid;

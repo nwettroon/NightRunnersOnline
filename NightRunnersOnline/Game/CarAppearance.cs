@@ -705,6 +705,8 @@ namespace NightRunnersOnline.Game
         {
             var car = LocalCar.Car;
             if (!LocalCar.Alive(car)) return null;
+            // While another player's car is being built the game's "current car" id is theirs, not ours.
+            try { if (GodConstant.Instance != null && GodConstant.Instance.player_currentDrivingCarSaveID == CarSaveSync.TempSaveId) return null; } catch { }
 
             var a = new CarAppearance();
             try
@@ -850,10 +852,12 @@ namespace NightRunnersOnline.Game
                     if (parts != null)
                     {
                         var seenSub = new HashSet<byte>();
-                        for (int i = 0; i < parts.Length; i++)
+                        // Mounted parts first: a hidden spare part of the same type must not describe the car.
+                        for (int n = 0; n < parts.Length * 2; n++)
                         {
-                            var p = parts[i];
+                            var p = parts[n % parts.Length];
                             if (p == null || p.subParts == null || p.subParts.Count == 0) continue;
+                            if (n < parts.Length && !p.gameObject.activeInHierarchy) continue;
                             byte pt = (byte)p.partType;
                             if (!seenSub.Add(pt)) continue;
                             uint mask = 0;
@@ -1118,6 +1122,45 @@ namespace NightRunnersOnline.Game
                 custom.carPaint_hasLiveryEquipped = true;
             }
             catch { }
+        }
+
+        /// <summary>
+        /// The exact copy is read from the save file. When the live car was repainted since that save, fix only the paint that differs.
+        /// </summary>
+        public static bool CorrectPaint(GameObject carGo, CarAppearance a)
+        {
+            if (carGo == null || a == null) return false;
+            bool changed = false;
+            try
+            {
+                var custom = carGo.GetComponent<CarLocalCustom>();
+                if (custom == null) return false;
+                bool Differs(car_carOrigin.Car_Paint now, PaintSpec want)
+                    => want.Valid && now != null && PaintSpec.FromGame(now).ShortKey() != want.ShortKey();
+
+                if (Differs(custom.carPaint, a.MainPaint) && custom.carPaint_cache != null)
+                {
+                    var m = CloneAndTintMaterial(carGo, custom.carPaint_cache, a.MainPaint);
+                    if (m != null) { custom.carPaint_cache = m; custom.carPaint = a.MainPaint.ToGamePaint(); changed = true; }
+                }
+                if (Differs(custom.carPaint_secondColour, a.SecondPaint) && custom.carPaint_secondCache != null)
+                {
+                    var m = CloneAndTintMaterial(carGo, custom.carPaint_secondCache, a.SecondPaint);
+                    if (m != null) { custom.carPaint_secondCache = m; custom.carPaint_secondColour = a.SecondPaint.ToGamePaint(); changed = true; }
+                }
+                if (Differs(custom.rimPaint_front, a.RimFrontPaint) && custom.rimPaint_frontCache != null)
+                {
+                    var m = CloneAndTintMaterial(carGo, custom.rimPaint_frontCache, a.RimFrontPaint);
+                    if (m != null) { custom.rimPaint_frontCache = m; custom.rimPaint_front = a.RimFrontPaint.ToGamePaint(); changed = true; }
+                }
+                if (Differs(custom.rimPaint_rear, a.RimRearPaint) && custom.rimPaint_rearCache != null)
+                {
+                    var m = CloneAndTintMaterial(carGo, custom.rimPaint_rearCache, a.RimRearPaint);
+                    if (m != null) { custom.rimPaint_rearCache = m; custom.rimPaint_rear = a.RimRearPaint.ToGamePaint(); changed = true; }
+                }
+            }
+            catch (Exception e) { Session.Log?.LogWarning("CorrectPaint: " + e.Message); }
+            return changed;
         }
 
         public static void ApplyPaintAndNeon(GameObject carGo, CarAppearance a, Texture2D liveryTex = null)

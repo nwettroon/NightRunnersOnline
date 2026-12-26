@@ -13,7 +13,7 @@ using UnityEngine;
 
 namespace NightRunnersOnline
 {
-    [BepInPlugin("nrp.online", "NIGHT-RUNNERS Online", "1.0.0")]
+    [BepInPlugin("nrp.online", "NIGHT-RUNNERS Online", Const.ModVersion)]
     public class Plugin : BasePlugin
     {
         internal static Plugin Instance;
@@ -73,7 +73,7 @@ namespace NightRunnersOnline
             go.AddComponent<Bootstrap>();
             go.AddComponent<ModUI>();
 
-            Log.LogInfo("NIGHT-RUNNERS Online loaded - press F8 in game. Transport: " + (SteamNet.Ready ? "Steam" : "UDP"));
+            Log.LogInfo("NIGHT-RUNNERS Online v" + Const.ModVersion + " loaded - press F8 in game. Transport: " + (SteamNet.Ready ? "Steam" : "UDP"));
             try { Log.LogInfo($"أجهزة المايك: Unity={Microphone.devices.Length} winmm={Voice.WaveIn.Count}"); } catch { }
         }
 

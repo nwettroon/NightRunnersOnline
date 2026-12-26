@@ -61,6 +61,226 @@ namespace NightRunnersOnline.Game
 
         private static uint _lastLoggedExportHash;
 
+        // ---------------- Safety limits for data that comes from OTHER players ----------------
+        private const int MaxRawBytes = 1024 * 1024;     // decompressed size (stops "zip bombs")
+        private const int MaxEntryBytes = 64 * 1024;
+        private const int MaxOwnedParts = 256;
+        private const int MaxBackups = 3;
+        private static bool _backupDone;
+
+        private static readonly HashSet<string> SafeTypeNames = new(StringComparer.Ordinal)
+        {
+            "bool", "byte", "sbyte", "char", "short", "ushort", "int", "uint", "long", "ulong",
+            "float", "double", "decimal", "string", "enum",
+            "System.Boolean", "System.Byte", "System.SByte", "System.Char", "System.Int16", "System.UInt16",
+            "System.Int32", "System.UInt32", "System.Int64", "System.UInt64", "System.Single", "System.Double",
+            "System.Decimal", "System.String",
+            "UnityEngine.Color", "UnityEngine.Color32", "UnityEngine.Vector2", "UnityEngine.Vector3",
+            "UnityEngine.Vector4", "UnityEngine.Quaternion"
+        };
+
+        private static readonly string[] SafeGamePrefixes =
+            { "GodConstant+", "CarPart+", "CarLocalCustom+", "CarData+", "CarEngine+", "car_carOrigin+", "car_numberPlate+", "car_overwrite+" };
+
+        /// <summary>Only plain data types may be rebuilt from another player's packet - never arbitrary classes.</summary>
+        internal static bool IsSafeTypeName(string typeName)
+        {
+            if (string.IsNullOrEmpty(typeName) || typeName.Length > 600) return false;
+            // "List`1[[GodConstant+X, Assembly-CSharp, Version=..., Culture=neutral, PublicKeyToken=null]], mscorlib"
+            foreach (string piece in typeName.Split('[', ']', ','))
+            {
+                string s = piece.Trim();
+                if (s.Length == 0) continue;
+                if (s == "mscorlib" || s == "Assembly-CSharp" || s == "Assembly-CSharp-firstpass" ||
+                    s == "UnityEngine" || s == "UnityEngine.CoreModule" || s == "System" || s == "System.Core" || s == "netstandard") continue;
+                if (s.StartsWith("Version=", StringComparison.Ordinal) || s.StartsWith("Culture=", StringComparison.Ordinal) ||
+                    s.StartsWith("PublicKeyToken=", StringComparison.Ordinal)) continue;
+                if (s == "System.Collections.Generic.List`1" || s == "System.Collections.Generic.Dictionary`2") continue;
+                if (SafeTypeNames.Contains(s)) continue;
+                bool ok = false;
+                for (int i = 0; i < SafeGamePrefixes.Length; i++)
+                    if (s.StartsWith(SafeGamePrefixes[i], StringComparison.Ordinal)) { ok = true; break; }
+                if (!ok) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Strict check: the text is exactly ONE complete JSON value and only names safe types.</summary>
+        internal static bool IsSafeJsonValue(string s, out string why)
+        {
+            why = null;
+            if (string.IsNullOrEmpty(s) || s.Length > MaxEntryBytes) { why = "size"; return false; }
+            int i = 0;
+            if (!CheckJson(s, ref i, 0, ref why)) { why ??= "json"; return false; }
+            SkipWs(s, ref i);
+            if (i != s.Length) { why = "extra data after value"; return false; }
+            return true;
+        }
+
+        private static bool CheckJsonString(string s, ref int i, out string text)
+        {
+            text = null;
+            if (i >= s.Length || s[i] != '"') return false;
+            int start = ++i;
+            bool escaped = false;
+            while (i < s.Length)
+            {
+                char c = s[i++];
+                if (c == '"')
+                {
+                    text = escaped ? null : s.Substring(start, i - 1 - start);
+                    return true;
+                }
+                if (c == '\\')
+                {
+                    escaped = true;
+                    if (i >= s.Length) return false;
+                    i++;
+                }
+            }
+            return false;
+        }
+
+        private static bool CheckJson(string s, ref int i, int depth, ref string why)
+        {
+            if (depth > 24) { why = "too deep"; return false; }
+            SkipWs(s, ref i);
+            if (i >= s.Length) return false;
+            char c = s[i];
+            if (c == '"') return CheckJsonString(s, ref i, out _);
+            if (c == '{')
+            {
+                i++;
+                SkipWs(s, ref i);
+                if (i < s.Length && s[i] == '}') { i++; return true; }
+                while (true)
+                {
+                    SkipWs(s, ref i);
+                    // An escaped property name could hide "__type", so it is refused.
+                    if (!CheckJsonString(s, ref i, out string name) || name == null) return false;
+                    SkipWs(s, ref i);
+                    if (i >= s.Length || s[i] != ':') return false;
+                    i++;
+                    SkipWs(s, ref i);
+                    if (name == "__type")
+                    {
+                        if (!CheckJsonString(s, ref i, out string type) || !IsSafeTypeName(type)) { why = "type " + type; return false; }
+                    }
+                    else if (!CheckJson(s, ref i, depth + 1, ref why)) return false;
+                    SkipWs(s, ref i);
+                    if (i >= s.Length) return false;
+                    if (s[i] == ',') { i++; continue; }
+                    if (s[i] == '}') { i++; return true; }
+                    return false;
+                }
+            }
+            if (c == '[')
+            {
+                i++;
+                SkipWs(s, ref i);
+                if (i < s.Length && s[i] == ']') { i++; return true; }
+                while (true)
+                {
+                    if (!CheckJson(s, ref i, depth + 1, ref why)) return false;
+                    SkipWs(s, ref i);
+                    if (i >= s.Length) return false;
+                    if (s[i] == ',') { i++; continue; }
+                    if (s[i] == ']') { i++; return true; }
+                    return false;
+                }
+            }
+            int start = i;
+            while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '-' || s[i] == '+' || s[i] == '.')) i++;
+            string tok = s.Substring(start, i - start);
+            return tok == "true" || tok == "false" || tok == "null" ||
+                   double.TryParse(tok, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
+        }
+
+        /// <summary>A key is accepted only when it carries the temp id, so it can never overwrite one of the player's own keys.</summary>
+        internal static bool IsSafeKeyTemplate(string tpl)
+        {
+            if (string.IsNullOrEmpty(tpl) || tpl.Length > 96 || !tpl.Contains("{ID}", StringComparison.Ordinal)) return false;
+            string rest = tpl.Replace("{ID}", "");
+            for (int i = 0; i < rest.Length; i++)
+            {
+                char c = rest[i];
+                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || IsDigit(c) || c == '_')) return false;
+            }
+            string lower = rest.ToLowerInvariant();
+            bool hasDomain = false;
+            for (int i = 0; i < CarDomainTokens.Length; i++)
+                if (lower.Contains(CarDomainTokens[i])) { hasDomain = true; break; }
+            return hasDomain && KeyMatchesSaveId(tpl.Replace("{ID}", "765432"), 765432, out _);
+        }
+
+        /// <summary>Keeps the last three copies of the save file, made before the mod touches it for the first time in a session.</summary>
+        private static bool EnsureBackup()
+        {
+            if (_backupDone) return true;
+            try
+            {
+                var def = ES3Settings.defaultSettings;
+                string path = def?.FullPath;
+                if (string.IsNullOrEmpty(path)) return false;
+                if (!File.Exists(path)) { _backupDone = true; return true; }
+                for (int i = MaxBackups - 1; i >= 1; i--)
+                    if (File.Exists($"{path}.nro-backup{i}"))
+                        File.Copy($"{path}.nro-backup{i}", $"{path}.nro-backup{i + 1}", true);
+                File.Copy(path, $"{path}.nro-backup1", true);
+                _backupDone = true;
+                Session.Log?.LogInfo("CarSaveSync: save file backed up (" + Path.GetFileName(path) + ".nro-backup1)");
+                return true;
+            }
+            catch (Exception e)
+            {
+                Session.Log?.LogWarning("CarSaveSync: backup failed, exact car copy is off: " + e.Message);
+                return false;
+            }
+        }
+
+        // ---------------- Values that change while driving (they must not cause a rebuild) ----------------
+        private static readonly System.Text.RegularExpressions.Regex NumberValue =
+            new("(\"value\"\\s*:\\s*)(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)");
+
+        private static readonly System.Text.RegularExpressions.Regex PartOwner = new("(\"car_saveID\"\\s*:\\s*)-?[0-9]+");
+
+        private static bool TryReadNumber(string raw, out double v)
+        {
+            var m = NumberValue.Match(raw);
+            return double.TryParse(m.Success ? m.Groups[2].Value : raw, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out v);
+        }
+
+        private static string WithNumber(string raw, long v)
+        {
+            string n = v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return NumberValue.IsMatch(raw) ? NumberValue.Replace(raw, "${1}" + n, 1) : n;
+        }
+
+        private static void StabilizeEntries(List<(string Template, string RawVal)> list)
+        {
+            double dirtStart = 0;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i].Template.StartsWith("car_dirtStartMilage", StringComparison.Ordinal)) TryReadNumber(list[i].RawVal, out dirtStart);
+            for (int i = 0; i < list.Count; i++)
+            {
+                var (tpl, raw) = list[i];
+                if (!TryReadNumber(raw, out double v)) continue;
+                long? fixedValue = null;
+                // Keep the DISTANCE since the last wash (it drives the dirt look), not the exact odometer.
+                if (tpl.StartsWith("carOdometerTarget", StringComparison.Ordinal))
+                    fixedValue = (long)(Math.Round(Math.Max(0, v - dirtStart) / 25.0) * 25);
+                else if (tpl.StartsWith("car_dirtStartMilage", StringComparison.Ordinal) ||
+                         tpl.StartsWith("odometerAtLastOilChange", StringComparison.Ordinal) ||
+                         tpl.Contains("carRaceRecord", StringComparison.Ordinal) ||
+                         tpl.Contains("raceEarnings", StringComparison.Ordinal))
+                    fixedValue = 0;
+                else if (tpl.StartsWith("fuelTank", StringComparison.Ordinal))
+                    fixedValue = (long)(Math.Ceiling(v / 10.0) * 10);
+                if (fixedValue.HasValue) list[i] = (tpl, WithNumber(raw, fixedValue.Value));
+            }
+        }
+
         private static uint Fnv1a(byte[] data)
         {
             uint h = 2166136261u;
@@ -72,9 +292,21 @@ namespace NightRunnersOnline.Game
             return h == 0 ? 1u : h;
         }
 
+        // The game keeps its save in memory (GodConstant.es3_settings, location = Cache) and only writes it to disk when it
+        // saves. The car builder reads that memory copy, so everything here must use it too - not the file on disk.
         private static ES3File OpenDefaultEs3File(out bool isCacheLocation)
         {
             isCacheLocation = false;
+            try
+            {
+                var game = GodConstant.Instance?.es3_settings;
+                if (game != null && game._location == ES3.Location.Cache)
+                {
+                    var cached = ES3File.GetOrCreateCachedFile(game);
+                    if (cached != null) { isCacheLocation = true; return cached; }
+                }
+            }
+            catch (Exception e) { Session.Log?.LogWarning("CarSaveSync game save cache: " + e.Message); }
             try
             {
                 var def = ES3Settings.defaultSettings;
@@ -348,7 +580,7 @@ namespace NightRunnersOnline.Game
                 var god = GodConstant.Instance;
                 if (god == null) return false;
                 int saveId = god.player_currentDrivingCarSaveID;
-                if (saveId < 0) return false;
+                if (saveId < 0 || saveId == TempSaveId) return false;
 
                 int modelType = 0;
                 try
@@ -444,6 +676,7 @@ namespace NightRunnersOnline.Game
                     return false;
                 }
 
+                StabilizeEntries(matched);
                 matched.Sort((a, b) => string.CompareOrdinal(a.Template, b.Template));
                 byte[] rawBytes;
                 using (var ms = new MemoryStream(8192))
@@ -453,7 +686,7 @@ namespace NightRunnersOnline.Game
                         w.Write((byte)2); // v2: includes allOwnedEngines + ownedParts metadata
                         w.Write(modelType);
                         w.Write(hasEng);
-                        if (hasEng) { w.Write(engType); w.Write(engHealth); }
+                        if (hasEng) { w.Write(engType); w.Write(100f); }
                         ushort opCount = (ushort)Math.Min(ownedParts.Count, 256);
                         w.Write(opCount);
                         for (int i = 0; i < opCount; i++)
@@ -519,7 +752,13 @@ namespace NightRunnersOnline.Game
                 using (var gzip = new GZipStream(inMs, CompressionMode.Decompress))
                 using (var outMs = new MemoryStream())
                 {
-                    gzip.CopyTo(outMs);
+                    var buf = new byte[16384];
+                    int got;
+                    while ((got = gzip.Read(buf, 0, buf.Length)) > 0)
+                    {
+                        if (outMs.Length + got > MaxRawBytes) { Session.Log?.LogWarning("CarSaveSync: refused an oversized car packet."); return null; }
+                        outMs.Write(buf, 0, got);
+                    }
                     rawBytes = outMs.ToArray();
                 }
                 using var ms = new MemoryStream(rawBytes);
@@ -531,6 +770,11 @@ namespace NightRunnersOnline.Game
                     Hash = Fnv1a(gzippedPayload),
                     ModelType = r.ReadInt32()
                 };
+                if (blob.ModelType == 0 || !Enum.IsDefined(typeof(car_carOrigin.ModelType), (car_carOrigin.ModelType)blob.ModelType))
+                {
+                    Session.Log?.LogWarning("CarSaveSync: refused a car packet with an unknown model.");
+                    return null;
+                }
                 if (version >= 2)
                 {
                     blob.HasEngineEntry = r.ReadBoolean();
@@ -538,8 +782,10 @@ namespace NightRunnersOnline.Game
                     {
                         blob.EngineType = r.ReadInt32();
                         blob.EngineHealth = r.ReadSingle();
+                        if (!(blob.EngineHealth >= 0f && blob.EngineHealth <= 100f)) blob.EngineHealth = 100f;
                     }
                     ushort opCount = r.ReadUInt16();
+                    if (opCount > MaxOwnedParts) return null;
                     for (int i = 0; i < opCount; i++)
                     {
                         blob.OwnedParts.Add(new OwnedPartCloneSpec
@@ -556,6 +802,13 @@ namespace NightRunnersOnline.Game
                 {
                     string tpl = r.ReadString();
                     string val = r.ReadString();
+                    string why = "key";
+                    if (!IsSafeKeyTemplate(tpl) || !IsSafeJsonValue(val, out why))
+                    {
+                        // One bad entry means the whole packet cannot be trusted.
+                        Session.Log?.LogWarning($"CarSaveSync: refused a car packet ({why}).");
+                        return null;
+                    }
                     blob.Entries.Add((tpl, val));
                 }
                 return blob;
@@ -575,6 +828,7 @@ namespace NightRunnersOnline.Game
             injectedKeys = new List<string>();
             addedOwnedElem = null;
             if (blob == null || blob.Entries.Count == 0) return false;
+            if (!EnsureBackup()) return false;
             try
             {
                 string tempIdStr = TempSaveId.ToString();
@@ -585,6 +839,8 @@ namespace NightRunnersOnline.Game
                 {
                     string key = blob.Entries[i].KeyTemplate.Replace("{ID}", tempIdStr);
                     string val = blob.Entries[i].RawJson;
+                    // Part lists also carry the sender's own car number inside them.
+                    if (val != null) val = PartOwner.Replace(val, "${1}" + tempIdStr);
                     if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(val)) continue;
                     if (added > 0) sb.Append(',');
                     sb.Append('"').Append(EscapeJsonString(key)).Append("\":").Append(val);
@@ -594,25 +850,18 @@ namespace NightRunnersOnline.Game
                 sb.Append('}');
                 if (added == 0) return false;
 
-                // Parse temp-only JSON into native ES3Data entries using EasySave3's own parser,
-                // then copy into the live ES3File.cache and Sync() with the game's EXACT AES settings!
+                // EasySave3 parses and stores the entries itself. NEVER copy its ES3Data values from C#: it is a native
+                // struct, and passing it through the wrapper corrupted memory and crashed the game (mod v2 and v3).
                 byte[] utf8 = Encoding.UTF8.GetBytes(sb.ToString());
-                var tempFile = new ES3File(new Il2CppStructArray<byte>(utf8), ES3Settings.unencryptedUncompressedSettings);
                 var dstFile = OpenDefaultEs3File(out bool isCacheLoc);
-                if (dstFile == null || dstFile.cache == null || tempFile.cache == null) return false;
+                if (dstFile == null) return false;
 
                 // Remove any stale 987654 keys from dstFile.cache first
                 RemoveTempKeysFromCache(dstFile, tempIdStr);
 
-                var tempKeys = tempFile.GetKeys();
-                if (tempKeys == null || tempKeys.Length == 0) return false;
-                for (int i = 0; i < tempKeys.Length; i++)
-                {
-                    string k = tempKeys[i];
-                    if (string.IsNullOrEmpty(k)) continue;
-                    if (tempFile.cache.TryGetValue(k, out var data))
-                        dstFile.cache[k] = data;
-                }
+                dstFile.AppendRaw(new Il2CppStructArray<byte>(utf8), ES3Settings.unencryptedUncompressedSettings);
+                for (int i = 0; i < injectedKeys.Count; i++)
+                    if (!dstFile.KeyExists(injectedKeys[i])) { Session.Log?.LogWarning("CarSaveSync: key not stored: " + injectedKeys[i]); return false; }
                 if (!isCacheLoc) dstFile.Sync();
 
                 // Register temporary car, engine, and owned parts metadata in GodConstant
@@ -666,7 +915,7 @@ namespace NightRunnersOnline.Game
 
         private static bool RemoveTempKeysFromCache(ES3File f, string tempIdStr)
         {
-            if (f == null || f.cache == null) return false;
+            if (f == null) return false;
             var toDel = new List<string>();
             var keys = f.GetKeys();
             if (keys != null)

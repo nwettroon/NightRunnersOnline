@@ -49,7 +49,8 @@ namespace NightRunnersOnline.Net
         DriftScore = 10,
         TagState = 11,
         LeaderboardRecord = 12,
-        CarSaveChunk = 13
+        CarSaveChunk = 13,
+        WheelPose = 14
     }
 
     public enum LeaderActionType : byte
@@ -72,7 +73,11 @@ namespace NightRunnersOnline.Net
     public static class Const
     {
         public const string ModTag = "nrp_online";
-        public const ushort ProtocolVersion = 1;
+        /// <summary>Raise this whenever two versions of the mod can no longer understand each other.</summary>
+        public const ushort ProtocolVersion = 2; // 1 = mod v1-v3, 2 = mod v4
+        public const string ModVersion = "4.0.0";
+        public const byte KickReasonVersion = 1;
+        public const string UpdateMessage = "Different mod version. Everyone needs the latest one (v4 or newer).";
         public const int MaxPlayers = 8;
         public const int DefaultPort = 27015;
         public const int PortRange = 8;
